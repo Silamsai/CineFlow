@@ -1,0 +1,16 @@
+# Cloudflare Workers config for the CineFlow API.
+# Secrets (DATABASE_URL, JWT_SECRET, RAZORPAY_*) are NOT stored here:
+#   production -> `npx wrangler secret put DATABASE_URL` (etc.)
+#   local dev  -> backend/.env (read automatically by `wrangler dev`)
+name = "cineflow-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+ENVIRONMENT = "production"
+# Comma-separated extra origins allowed by CORS (your Vercel domain(s))
+FRONTEND_URL = "https://cine-flow.vercel.app"
+
+[observability]
+enabled = true
