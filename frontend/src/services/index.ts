@@ -15,6 +15,7 @@ export const movieService = {
   create: (data: Partial<Movie>) => api.post<ApiResponse<Movie>>('/movies/admin', data),
   update: (id: string, data: Partial<Movie>) => api.put<ApiResponse<Movie>>(`/movies/admin/${id}`, data),
   delete: (id: string) => api.delete(`/movies/admin/${id}`),
+  syncTmdb: (hideDemo = false) => api.post<ApiResponse<{ fetched: number; upserted: number; nowShowing: number; comingSoon: number; failed: number }>>('/movies/admin/sync-tmdb', { hideDemo }),
 };
 
 export const theaterService = {
@@ -24,7 +25,11 @@ export const theaterService = {
   update: (id: string, data: object) => api.put<ApiResponse<Theater>>(`/theaters/${id}`, data),
   delete: (id: string) => api.delete(`/theaters/${id}`),
   addScreen: (id: string, data: object) => api.post<ApiResponse<Theater>>(`/theaters/${id}/screen`, data),
+  /** Cities that have cinemas, with how many movies are playing in each */
+  cities: () => api.get<ApiResponse<CityInfo[]>>('/theaters/cities'),
 };
+
+export interface CityInfo { city: string; theaters: number; movies: number }
 
 export const showService = {
   getAll: (params?: Params) => api.get<ApiResponse<Show[]>>('/shows', { params }),

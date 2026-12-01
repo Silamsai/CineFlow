@@ -2,13 +2,14 @@ import { Hono } from 'hono';
 import { isUuid, paging } from '../db/client';
 import { body, requireAdmin, requireAuth } from '../middleware';
 import type { AppEnv, Movie, Review } from '../types';
+import { syncTmdbMovies } from '../services/tmdbSync';
 
 const movies = new Hono<AppEnv>();
 
 // GET /api/movies
 movies.get('/', async (c) => {
   const db = c.var.db;
-  const { genre, language, format, rating, search, featured, trending, page, limit, sort = '-createdAt' } = c.req.query();
+  const { genre, language, format, rating, search, featured, trending, city, page, limit, sort = '-createdAt' } = c.req.query();
   const where = ['is_active = true'];
   const params: unknown[] = [];
   const add = (sql: string, value: unknown) => { params.push(value); where.push(sql.replaceAll('?', `$${params.length}`)); };
@@ -19,12 +20,23 @@ movies.get('/', async (c) => {
   if (rating) add('rating >= ?', parseFloat(rating) || 0);
   if (featured === 'true') where.push('is_featured = true');
   if (trending === 'true') where.push('is_trending = true');
+  // In a city: movies with upcoming shows at its cinemas (coming-soon titles are always listed)
+  if (city) add(`(is_coming_soon OR id IN (SELECT s.movie_id FROM shows s JOIN theaters t ON t.id = s.theater_id
+                  WHERE t.city ILIKE ? AND t.is_active AND s.is_active AND s.show_time >= now()))`, city);
   if (search) add(`(title ILIKE ? OR description ILIKE ? OR array_to_string(genre, ' ') ILIKE ?)`, `%${search}%`);
 
   const pg = paging(page, limit, 12);
   const whereSql = `WHERE ${where.join(' AND ')}`;
+  // sort=cityShows (with city): films with the most shows in that city first, so local hits lead
+  let order = db.orderBy('movies', sort);
+  const listParams = [...params];
+  if (sort === 'cityShows' && city) {
+    listParams.push(city);
+    order = `ORDER BY (SELECT COUNT(*) FROM shows s JOIN theaters t ON t.id = s.theater_id
+                       WHERE s.movie_id = movies.id AND t.city ILIKE $${listParams.length} AND s.show_time >= now()) DESC, popularity DESC`;
+  }
   const [data, { total }] = await Promise.all([
-    db.docs<Movie>(`SELECT * FROM movies ${whereSql} ${db.orderBy('movies', sort)} LIMIT ${pg.limit} OFFSET ${pg.offset}`, params),
+    db.docs<Movie>(`SELECT * FROM movies ${whereSql} ${order} LIMIT ${pg.limit} OFFSET ${pg.offset}`, listParams),
     db.one<{ total: number }>(`SELECT COUNT(*)::int AS total FROM movies ${whereSql}`, params),
   ]);
   return c.json({ success: true, data, total, page: pg.page, pages: Math.ceil(total / pg.limit) });
@@ -55,6 +67,13 @@ movies.get('/search', async (c) => {
 movies.post('/admin', requireAuth, requireAdmin, async (c) => {
   const movie = await c.var.db.insert<Movie>('movies', await body(c));
   return c.json({ success: true, data: movie }, 201);
+});
+
+// ADMIN: POST /api/movies/admin/sync-tmdb  { hideDemo?: boolean }
+movies.post('/admin/sync-tmdb', requireAuth, requireAdmin, async (c) => {
+  const { hideDemo } = await body<{ hideDemo?: boolean }>(c);
+  const result = await syncTmdbMovies(c.var.db, c.env.TMDB_API_KEY ?? '', { hideDemo: !!hideDemo });
+  return c.json({ success: true, data: result });
 });
 
 // ADMIN: PUT /api/movies/admin/:id

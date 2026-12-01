@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import { type Db, isUuid } from '../db/client';
+import { istDateStart, istDayStart } from '../lib/time';
+import { ensureShows } from '../services/schedule';
 import { body, requireAdmin, requireAuth } from '../middleware';
-import type { AppEnv, BookedSeat, Movie, Show, Theater } from '../types';
+import type { AppEnv, BookedSeat, Show } from '../types';
 
 const shows = new Hono<AppEnv>();
 
@@ -51,49 +53,6 @@ const findShows = async (db: Db, where: string[], params: unknown[]) => {
   return list;
 };
 
-// Auto-generate demo shows for a movie that has none (useful for portfolio/demo)
-const generateShows = async (db: Db, movieId: string) => {
-  const movie = await db.findById<Movie>('movies', movieId);
-  if (!movie || movie.isComingSoon) return 0;
-  const theaterList = await db.docs<Theater>('SELECT * FROM theaters ORDER BY created_at LIMIT 5');
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const newShows: Partial<Show>[] = [];
-
-  for (let i = 0; i < 4; i++) {
-    const day = new Date(today);
-    day.setDate(today.getDate() + i);
-    for (const theater of theaterList) {
-      const screen = theater.screens?.[0];
-      if (!screen) continue;
-      for (const hour of [10, 14, 18, 21.5]) {
-        const showTime = new Date(day);
-        showTime.setHours(Math.floor(hour), (hour % 1) * 60, 0, 0);
-        if (showTime <= new Date()) continue;
-        const endTime = new Date(showTime);
-        endTime.setMinutes(showTime.getMinutes() + (movie.duration || 150));
-        newShows.push({
-          movieId: movie._id,
-          theaterId: theater._id,
-          screenId: screen._id,
-          screenName: screen.name,
-          showTime,
-          endTime,
-          format: movie.format?.[0] || '2D',
-          language: movie.language?.[0] || 'Hindi',
-          totalSeats: screen.totalSeats,
-          availableSeats: screen.totalSeats,
-          pricing: screen.pricing,
-          seatStatus: Array.from({ length: screen.rows }, () => Array(screen.columns).fill('available')),
-          heldSeats: [],
-        });
-      }
-    }
-  }
-  await db.insertMany('shows', newShows);
-  return newShows.length;
-};
-
 shows.get('/', async (c) => {
   const db = c.var.db;
   const { movieId, theaterId, date, format, language } = c.req.query();
@@ -107,19 +66,18 @@ shows.get('/', async (c) => {
   if (format) add('format = ?', format);
   if (language) add('language = ?', language);
 
-  if (date) {
-    const start = new Date(date); start.setHours(0, 0, 0, 0);
-    const end = new Date(date); end.setHours(23, 59, 59, 999);
-    add('show_time >= ?', start.toISOString());
-    add('show_time <= ?', end.toISOString());
+  const day = date ? istDateStart(date) : null;
+  if (day) {
+    add('show_time >= ?', day.toISOString());
+    add('show_time < ?', new Date(day.getTime() + 24 * 60 * 60 * 1000).toISOString());
   } else {
-    // By default only today's and future shows
-    const start = new Date(); start.setHours(0, 0, 0, 0);
-    add('show_time >= ?', start.toISOString());
+    // By default: shows that haven't started yet
+    add('show_time >= ?', new Date(Math.max(Date.now(), istDayStart(0).getTime())).toISOString());
   }
 
   let data = await findShows(db, where, params);
-  if (data.length === 0 && movieId && (await generateShows(db, movieId)) > 0) {
+  // A newly added movie may have no programme yet: build it, then look again
+  if (data.length === 0 && movieId && !date && (await ensureShows(db)).added > 0) {
     data = await findShows(db, where, params);
   }
   return c.json({ success: true, data });

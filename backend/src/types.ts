@@ -8,6 +8,8 @@ export interface Env {
   FRONTEND_URL?: string;
   RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
+  /** TMDB v3 API key (movie data sync) */
+  TMDB_API_KEY?: string;
 }
 
 export interface AppEnv {
@@ -66,7 +68,17 @@ export interface Movie extends Timestamps {
   certificate: string;
   country: string;
   tags: string[];
+  tmdbId: number | null;
+  backdropUrl: string;
+  tagline: string;
+  castDetails: CastMember[];
+  watchProviders: WatchProvider[];
+  popularity: number;
+  syncedAt: Date | null;
 }
+
+export interface CastMember { name: string; character: string; profileUrl: string }
+export interface WatchProvider { name: string; logoUrl: string; type: 'stream' | 'rent' | 'buy' }
 
 export interface Screen {
   _id: string;

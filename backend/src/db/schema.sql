@@ -1,5 +1,5 @@
 -- CineFlow Postgres schema (Neon / Supabase / any Postgres 13+).
--- Applied automatically on server start; every statement is idempotent.
+-- Applied by `npm run db:migrate` / `npm run db:seed`; every statement is idempotent.
 
 CREATE TABLE IF NOT EXISTS users (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -53,6 +53,16 @@ CREATE TABLE IF NOT EXISTS movies (
   created_at                  timestamptz NOT NULL DEFAULT now(),
   updated_at                  timestamptz NOT NULL DEFAULT now()
 );
+
+-- TMDB-synced movie details (see src/services/tmdbSync.ts)
+ALTER TABLE movies ADD COLUMN IF NOT EXISTS tmdb_id integer;
+ALTER TABLE movies ADD COLUMN IF NOT EXISTS backdrop_url text DEFAULT '';
+ALTER TABLE movies ADD COLUMN IF NOT EXISTS tagline text DEFAULT '';
+ALTER TABLE movies ADD COLUMN IF NOT EXISTS cast_details jsonb NOT NULL DEFAULT '[]';    -- [{ name, character, profileUrl }]
+ALTER TABLE movies ADD COLUMN IF NOT EXISTS watch_providers jsonb NOT NULL DEFAULT '[]'; -- [{ name, logoUrl, type }]
+ALTER TABLE movies ADD COLUMN IF NOT EXISTS popularity double precision NOT NULL DEFAULT 0;
+ALTER TABLE movies ADD COLUMN IF NOT EXISTS synced_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS movies_tmdb_id_key ON movies (tmdb_id);
 
 CREATE TABLE IF NOT EXISTS theaters (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),

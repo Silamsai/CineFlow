@@ -4,6 +4,8 @@ import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { secureHeaders } from 'hono/secure-headers';
 import { rateLimit, withDb } from './middleware';
+import { Db } from './db/client';
+import { syncTmdbMovies } from './services/tmdbSync';
 import admin from './routes/admin';
 import bookings from './routes/bookings';
 import movies from './routes/movies';
@@ -93,4 +95,19 @@ app.onError((err: PgError, c) => {
   }, status as 400);
 });
 
-export default app;
+// Cron (wrangler.toml [triggers]): refresh movies from TMDB
+const scheduled: ExportedHandlerScheduledHandler<Env> = async (_event, env, ctx) => {
+  const db = new Db(env.DATABASE_URL);
+  ctx.waitUntil((async () => {
+    try {
+      const result = await syncTmdbMovies(db, env.TMDB_API_KEY ?? '');
+      console.log('TMDB sync', JSON.stringify(result));
+    } catch (err) {
+      console.error('TMDB sync failed', err);
+    } finally {
+      await db.close();
+    }
+  })());
+};
+
+export default { fetch: app.fetch, scheduled } satisfies ExportedHandler<Env>;

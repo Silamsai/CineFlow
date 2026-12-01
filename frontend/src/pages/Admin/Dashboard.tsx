@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from '../../components/ui/icons';
 import { useQuery } from '@tanstack/react-query';
-import { TrendingUp, Users, Ticket, DollarSign, Film, BarChart2 } from 'lucide-react';
+import { TrendingUp, Users, Ticket, DollarSign, Film, BarChart2 } from '../../components/ui/icons';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import { adminService, type DashboardData } from '../../services';
 import { formatCurrency, formatDate } from '../../utils/formatters';
@@ -44,7 +44,7 @@ export default function AdminDashboard() {
   const topMovies = (movieData || []).slice(0, 5);
 
   const kpis = [
-    { label: 'Total Revenue', value: formatCurrency(d.totalRevenue || 0), icon: DollarSign, color: 'bg-cinema-gold/20 text-cinema-gold', delay: 0 },
+    { label: 'Total Revenue', value: formatCurrency(d.totalRevenue || 0), icon: DollarSign, color: 'bg-cinema-red/15 text-cinema-red-light', delay: 0 },
     { label: 'Total Bookings', value: (d.totalBookings || 0).toLocaleString(), icon: Ticket, color: 'bg-cinema-red/20 text-cinema-red', delay: 0.1 },
     { label: 'Total Users', value: (d.totalUsers || 0).toLocaleString(), icon: Users, color: 'bg-blue-500/20 text-blue-400', delay: 0.2 },
     { label: 'Top Movie', value: topMovies[0]?.movie?.title?.slice(0, 12) || 'N/A', icon: Film, color: 'bg-purple-500/20 text-purple-400', delay: 0.3 },
@@ -62,21 +62,21 @@ export default function AdminDashboard() {
       {/* Revenue chart */}
       <div className="card p-6">
         <h2 className="font-display text-lg font-bold text-cinema-off-white mb-5 flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-cinema-gold" /> Revenue (Last 30 Days)
+          <TrendingUp className="w-5 h-5 text-cinema-red-light" /> Revenue (Last 30 Days)
         </h2>
         <ResponsiveContainer width="100%" height={250}>
           <AreaChart data={timeline}>
             <defs>
               <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#D4AF37" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#D4AF37" stopOpacity={0} />
+                <stop offset="5%" stopColor="#E5243B" stopOpacity={0.3} />
+                <stop offset="95%" stopColor="#E5243B" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a2a2a" />
-            <XAxis dataKey="_id" tick={{ fill: '#9ca3af', fontSize: 11 }} />
-            <YAxis tick={{ fill: '#9ca3af', fontSize: 11 }} tickFormatter={v => `₹${(v/1000).toFixed(0)}k`} />
-            <Tooltip contentStyle={{ background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: 8 }} labelStyle={{ color: '#F5F5F5' }} formatter={(v) => [formatCurrency(Number(v)), 'Revenue']} />
-            <Area type="monotone" dataKey="revenue" stroke="#D4AF37" strokeWidth={2} fill="url(#revenueGrad)" />
+            <CartesianGrid strokeDasharray="3 3" stroke="#27272C" />
+            <XAxis dataKey="_id" tick={{ fill: '#A1A1AA', fontSize: 11 }} />
+            <YAxis tick={{ fill: '#A1A1AA', fontSize: 11 }} tickFormatter={v => `₹${(v/1000).toFixed(0)}k`} />
+            <Tooltip contentStyle={{ background: '#17171B', border: '1px solid #27272C', borderRadius: 8 }} labelStyle={{ color: '#F4F4F5' }} formatter={(v) => [formatCurrency(Number(v)), 'Revenue']} />
+            <Area type="monotone" dataKey="revenue" stroke="#E5243B" strokeWidth={2} fill="url(#revenueGrad)" />
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -84,15 +84,15 @@ export default function AdminDashboard() {
       {/* Top movies */}
       <div className="card p-6">
         <h2 className="font-display text-lg font-bold text-cinema-off-white mb-5 flex items-center gap-2">
-          <BarChart2 className="w-5 h-5 text-cinema-gold" /> Top Movies by Revenue
+          <BarChart2 className="w-5 h-5 text-cinema-red-light" /> Top Movies by Revenue
         </h2>
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={topMovies} layout="vertical">
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a2a2a" />
-            <XAxis type="number" tick={{ fill: '#9ca3af', fontSize: 11 }} tickFormatter={v => `₹${(v/1000).toFixed(0)}k`} />
-            <YAxis type="category" dataKey="movie.title" width={100} tick={{ fill: '#9ca3af', fontSize: 11 }} />
-            <Tooltip contentStyle={{ background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: 8 }} formatter={(v) => [formatCurrency(Number(v)), 'Revenue']} />
-            <Bar dataKey="revenue" fill="#D4AF37" radius={[0, 4, 4, 0]} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#27272C" />
+            <XAxis type="number" tick={{ fill: '#A1A1AA', fontSize: 11 }} tickFormatter={v => `₹${(v/1000).toFixed(0)}k`} />
+            <YAxis type="category" dataKey="movie.title" width={100} tick={{ fill: '#A1A1AA', fontSize: 11 }} />
+            <Tooltip contentStyle={{ background: '#17171B', border: '1px solid #27272C', borderRadius: 8 }} formatter={(v) => [formatCurrency(Number(v)), 'Revenue']} />
+            <Bar dataKey="revenue" fill="#E5243B" radius={[0, 4, 4, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -117,7 +117,7 @@ export default function AdminDashboard() {
                     <td className="py-3 text-cinema-off-white">{b.movieId?.title}</td>
                     <td className="py-3 text-cinema-muted">{b.theaterId?.name}</td>
                     <td className="py-3 text-cinema-muted">{b.showDate ? formatDate(b.showDate) : '—'}</td>
-                    <td className="py-3 text-cinema-gold font-semibold text-right">{formatCurrency(b.totalPrice)}</td>
+                    <td className="py-3 text-cinema-red-light font-semibold text-right">{formatCurrency(b.totalPrice)}</td>
                   </tr>
                 ))}
               </tbody>

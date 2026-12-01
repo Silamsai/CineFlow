@@ -1,9 +1,10 @@
 import { useState, useRef, useMemo, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, X, Edit2, Trash2, Save, Image, Upload, Star, Flame, Sparkles, CheckCircle, Loader2, Calendar } from 'lucide-react';
+import { Plus, X, Edit2, Trash2, Save, Image, Upload, Star, Flame, Sparkles, CheckCircle, Loader2, Calendar } from '../../components/ui/icons';
 import { useQuery } from '@tanstack/react-query';
 import { movieService } from '../../services';
 import toast from 'react-hot-toast';
+import { SiThemoviedatabase } from 'react-icons/si';
 import type { Movie } from '../../types';
 
 /** Edit-form state: text inputs hold strings until submit */
@@ -45,7 +46,7 @@ function MultiSelect({ label, options, value = [], onChange }: MultiSelectProps)
         {options.map(opt => (
           <button key={opt} type="button"
             onClick={() => onChange(value.includes(opt) ? value.filter(v => v !== opt) : [...value, opt])}
-            className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${value.includes(opt) ? 'bg-cinema-red border-cinema-red text-white' : 'border-cinema-border text-cinema-muted hover:border-cinema-red/50 hover:text-cinema-off-white'}`}>
+            className={`px-2.5 py-1 rounded-xl text-xs font-medium border transition-all ${value.includes(opt) ? 'bg-cinema-red border-cinema-red text-white' : 'border-cinema-border text-cinema-muted hover:border-cinema-red/50 hover:text-cinema-off-white'}`}>
             {opt}
           </button>
         ))}
@@ -63,7 +64,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function inp(cls = '') { return `w-full bg-cinema-black border border-cinema-border text-cinema-off-white placeholder-cinema-muted rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-cinema-red transition-colors ${cls}`; }
+function inp(cls = '') { return `input-field ${cls}`; }
 
 interface MovieModalProps { movie: Movie | null; onClose: () => void; onSave: (data: Partial<Movie>) => Promise<void> }
 
@@ -125,7 +126,7 @@ function MovieModal({ movie, onClose, onSave }: MovieModalProps) {
           <h2 className="font-display text-lg font-bold text-cinema-off-white">
             {movie ? `Edit: ${movie.title}` : 'Add New Movie'}
           </h2>
-          <button onClick={onClose} className="p-1.5 text-cinema-muted hover:text-cinema-off-white hover:bg-cinema-card rounded-lg"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} className="p-1.5 text-cinema-muted hover:text-cinema-off-white hover:bg-cinema-card rounded-xl"><X className="w-5 h-5" /></button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
@@ -206,12 +207,12 @@ function MovieModal({ movie, onClose, onSave }: MovieModalProps) {
               <Sparkles className="w-4 h-4 text-cinema-red" />
               <span className="text-cinema-off-white text-sm">Mark as New</span>
             </label>
-            <label className="flex items-center gap-2 cursor-pointer border border-yellow-500/30 bg-yellow-500/5 px-2.5 py-1.5 rounded-lg">
+            <label className="flex items-center gap-2 cursor-pointer border border-yellow-500/30 bg-yellow-500/5 px-2.5 py-1.5 rounded-xl">
               <input type="checkbox" checked={form.isComingSoon} onChange={e => set('isComingSoon', e.target.checked)} className="accent-yellow-500 w-4 h-4" />
               <Calendar className="w-4 h-4 text-yellow-500" />
               <span className="text-yellow-500 text-xs font-bold uppercase tracking-wider">Coming Soon</span>
             </label>
-            <label className="flex items-center gap-2 cursor-pointer border border-cinema-red/30 bg-cinema-red/5 px-2.5 py-1.5 rounded-lg">
+            <label className="flex items-center gap-2 cursor-pointer border border-cinema-red/30 bg-cinema-red/5 px-2.5 py-1.5 rounded-xl">
               <input type="checkbox" checked={form.isHouseFull} onChange={e => set('isHouseFull', e.target.checked)} className="accent-cinema-red w-4 h-4" />
               <CheckCircle className="w-4 h-4 text-cinema-red" />
               <span className="text-cinema-red text-xs font-bold uppercase tracking-wider">House Full Board</span>
@@ -243,6 +244,20 @@ export default function AdminMovies() {
   });
 
   const movies = useMemo(() => moviesRes?.data?.data || [], [moviesRes]);
+  const [syncing, setSyncing] = useState(false);
+
+  const syncTmdb = async () => {
+    setSyncing(true);
+    try {
+      const { data } = await movieService.syncTmdb(true);
+      toast.success(`Synced ${data.data.upserted} movies from TMDB (${data.data.nowShowing} now showing, ${data.data.comingSoon} coming soon)`);
+      refetch();
+    } catch (err) {
+      toast.error(errorMessage(err, 'TMDB sync failed'));
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const handleSave = async (data: Partial<Movie>) => {
     try {
@@ -299,9 +314,9 @@ export default function AdminMovies() {
               <h3 className="font-display text-lg font-bold text-cinema-off-white mb-2">Delete Movie?</h3>
               <p className="text-cinema-muted text-sm mb-5">Are you sure you want to delete <strong className="text-cinema-off-white">"{deleteConfirm.title}"</strong>? This cannot be undone.</p>
               <div className="flex gap-3">
-                <button onClick={() => setDeleteConfirm(null)} className="flex-1 py-2 border border-cinema-border text-cinema-muted rounded-lg text-sm hover:text-cinema-off-white">Cancel</button>
+                <button onClick={() => setDeleteConfirm(null)} className="flex-1 py-2 border border-cinema-border text-cinema-muted rounded-xl text-sm hover:text-cinema-off-white">Cancel</button>
                 <button onClick={() => handleDelete(deleteConfirm._id, deleteConfirm.title)}
-                  className="flex-1 py-2 bg-cinema-red text-white rounded-lg text-sm font-bold">Delete</button>
+                  className="flex-1 py-2 bg-cinema-red text-white rounded-xl text-sm font-bold">Delete</button>
               </div>
             </motion.div>
           </motion.div>
@@ -309,15 +324,19 @@ export default function AdminMovies() {
       </AnimatePresence>
 
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="font-display text-2xl font-bold text-cinema-off-white">Movie Management</h1>
-          <p className="text-cinema-muted text-sm mt-1">{movies.length} movies • Changes appear instantly on homepage</p>
+          <h1 className="font-display text-2xl font-bold text-cinema-off-white">Movies</h1>
+          <p className="text-cinema-muted text-sm mt-1">{movies.length} movies · Synced from TMDB every 6 hours</p>
         </div>
-        <button onClick={() => setModal('add')}
-          className="bg-cinema-red hover:bg-cinema-red-dark text-white font-bold px-5 py-2.5 rounded-xl transition-all flex items-center gap-2 text-sm">
-          <Plus className="w-4 h-4" /> Add Movie
-        </button>
+        <div className="flex gap-2">
+          <button onClick={syncTmdb} disabled={syncing} className="btn-secondary">
+            <SiThemoviedatabase className="w-4 h-4 text-[#01b4e4]" /> {syncing ? 'Syncing…' : 'Sync from TMDB'}
+          </button>
+          <button onClick={() => setModal('add')} className="btn-primary">
+            <Plus className="w-4 h-4" /> Add movie
+          </button>
+        </div>
       </div>
 
       {/* Info banner */}
@@ -328,7 +347,7 @@ export default function AdminMovies() {
 
       {/* Search */}
       <input type="text" value={search} onChange={e => setSearch(e.target.value)}
-        placeholder="Search movies..." className="w-full max-w-xs bg-cinema-black border border-cinema-border text-cinema-off-white placeholder-cinema-muted rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-cinema-red mb-5" />
+        placeholder="Search movies..." className="input-field max-w-xs mb-5" />
 
       {/* Table */}
       <div className="card overflow-hidden">
@@ -350,7 +369,7 @@ export default function AdminMovies() {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <img src={m.posterUrl} alt={m.title}
-                        className="w-10 h-14 object-cover rounded-lg flex-shrink-0"
+                        className="w-10 h-14 object-cover rounded-xl flex-shrink-0"
                         onError={e => { e.currentTarget.src = `https://placehold.co/40x56/1a1a1a/E50914?text=${encodeURIComponent(m.title?.[0] || 'M')}`; }} />
                       <div>
                         <p className="text-cinema-off-white font-semibold">{m.title}</p>
@@ -379,11 +398,11 @@ export default function AdminMovies() {
                   <td className="px-4 py-3">
                     <div className="flex gap-2">
                       <button onClick={() => setModal(m)}
-                        className="flex items-center gap-1 text-xs px-3 py-1.5 border border-cinema-border text-cinema-muted hover:text-cinema-off-white hover:border-cinema-red rounded-lg transition-all">
+                        className="flex items-center gap-1 text-xs px-3 py-1.5 border border-cinema-border text-cinema-muted hover:text-cinema-off-white hover:border-cinema-red rounded-xl transition-all">
                         <Edit2 className="w-3 h-3" /> Edit
                       </button>
                       <button onClick={() => setDeleteConfirm(m)}
-                        className="flex items-center gap-1 text-xs px-3 py-1.5 border border-cinema-red/40 text-cinema-red hover:bg-cinema-red/10 rounded-lg transition-all">
+                        className="flex items-center gap-1 text-xs px-3 py-1.5 border border-cinema-red/40 text-cinema-red hover:bg-cinema-red/10 rounded-xl transition-all">
                         <Trash2 className="w-3 h-3" /> Delete
                       </button>
                     </div>

@@ -41,7 +41,10 @@ npm run dev               # → http://localhost:8787
 | `JWT_SECRET` | ✅ | Long random string used to sign login tokens |
 | `ENVIRONMENT` | | `development` locally (shows error details) |
 | `FRONTEND_URL` | | Extra CORS origin(s), comma-separated |
+| `TMDB_API_KEY` | ✅ | [TMDB](https://www.themoviedb.org/settings/api) v3 key: movie details, posters, cast, trailers |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | | Only for real online payments |
+
+Load real movies: `npm run db:sync-tmdb -- --hide-demo` (pulls India's now-playing and upcoming movies from TMDB and hides the demo movies).
 
 Other backend commands: `npm run db:migrate` (create/update tables), `npm run db:check` (list movies), `npm run typecheck`.
 
@@ -73,6 +76,7 @@ cd backend
 npx wrangler login
 npx wrangler secret put DATABASE_URL
 npx wrangler secret put JWT_SECRET
+npx wrangler secret put TMDB_API_KEY
 # optional: npx wrangler secret put RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET
 npm run deploy            # → https://cineflow-api.<your-subdomain>.workers.dev
 ```
@@ -83,6 +87,12 @@ Set `FRONTEND_URL` in `backend/wrangler.toml` to your Vercel domain(s). Origins 
 - Add the environment variables `VITE_API_URL=https://cineflow-api.<your-subdomain>.workers.dev/api` and `VITE_GOOGLE_CLIENT_ID`.
 
 ---
+
+## 🎞️ Movie data (TMDB)
+
+Movies come from [TMDB](https://www.themoviedb.org): India's **now playing** and **upcoming** lists with posters, backdrops, cast photos, trailers, certificates and where-to-stream data.
+They refresh automatically **every 6 hours** (Cloudflare cron in `wrangler.toml`), and admins can press **Sync from TMDB** on the Movies admin page.
+Showtimes, seats and bookings stay in CineFlow's own database. TMDB attribution is shown in the footer, as TMDB's terms require.
 
 ## 🔐 Admin Access
 

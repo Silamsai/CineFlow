@@ -1,5 +1,5 @@
 # Cloudflare Workers config for the CineFlow API.
-# Secrets (DATABASE_URL, JWT_SECRET, RAZORPAY_*) are NOT stored here:
+# Secrets (DATABASE_URL, JWT_SECRET, TMDB_API_KEY, RAZORPAY_*) are NOT stored here:
 #   production -> `npx wrangler secret put DATABASE_URL` (etc.)
 #   local dev  -> backend/.env (read automatically by `wrangler dev`)
 name = "cineflow-api"
@@ -14,3 +14,7 @@ FRONTEND_URL = "https://cine-flow.vercel.app"
 
 [observability]
 enabled = true
+
+# Refresh movies from TMDB every 6 hours
+[triggers]
+crons = ["0 */6 * * *"]

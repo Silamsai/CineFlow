@@ -25,15 +25,21 @@ const neonDriver = (url: string): Driver => {
 /** Any other Postgres (local, Supabase, ...) over TCP; one client per request. */
 const tcpDriver = (url: string): Driver => {
   let client: pg.Client | null = null;
-  let ready: Promise<unknown> | null = null;
+  // One connection runs one query at a time: chain them so callers can still use Promise.all
+  let queue: Promise<unknown> = Promise.resolve();
   return {
-    async query(text, params = []) {
+    query(text, params = []) {
       if (!client) {
-        client = new pg.Client({ connectionString: url });
-        ready = client.connect();
+        // sslmode=require already means verify-full in pg 8; say so explicitly to skip its deprecation warning
+        const connectionString = url.includes('uselibpqcompat') ? url : url.replace(/sslmode=(require|prefer|verify-ca)(?=&|$)/, 'sslmode=verify-full');
+        const c = new pg.Client({ connectionString });
+        client = c;
+        queue = c.connect();
       }
-      await ready;
-      return (await client.query(text, params as unknown[])).rows;
+      const c = client;
+      const run = queue.then(() => c.query(text, params as unknown[])).then((r) => r.rows);
+      queue = run.catch(() => {});
+      return run;
     },
     async close() {
       await client?.end().catch(() => {});
@@ -62,6 +68,7 @@ export const TABLES = {
     cloudinaryBannerPublicId: 'text', isActive: 'bool', isFeatured: 'bool', isTrending: 'bool',
     isHot: 'bool', isNew: 'bool', isHouseFull: 'bool', isComingSoon: 'bool', totalReviews: 'num',
     averageRating: 'num', certificate: 'text', country: 'text', tags: 'text[]',
+    tmdbId: 'num', backdropUrl: 'text', tagline: 'text', castDetails: 'json', watchProviders: 'json', popularity: 'num',
   },
   theaters: {
     name: 'text', location: 'text', city: 'text', state: 'text', pincode: 'text', latitude: 'num',
@@ -196,9 +203,9 @@ export class Db {
     const spec: Record<string, ColType> = TABLES[table];
     const keys = Object.keys(spec).filter((k) => list.some((d) => d[k] !== undefined));
     const out: T[] = [];
-    for (let i = 0; i < list.length; i += 200) {
+    for (let i = 0; i < list.length; i += 500) {
       const values: unknown[] = [];
-      const tuples = list.slice(i, i + 200).map((d) => `(${keys.map((k) => {
+      const tuples = list.slice(i, i + 500).map((d) => `(${keys.map((k) => {
         const v = toDbValue(spec[k], d[k]);
         if (v === undefined) return 'DEFAULT';
         values.push(v);

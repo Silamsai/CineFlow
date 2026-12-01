@@ -10,6 +10,8 @@ interface UIState {
   theme: Theme;
   selectedCity: string;
   hasSelectedCity: boolean;
+  cityPickerOpen: boolean;
+  setCityPickerOpen: (open: boolean) => void;
   setSearchOpen: (open: boolean) => void;
   setMobileMenuOpen: (open: boolean) => void;
   openModal: (modal: string) => void;
@@ -27,13 +29,15 @@ export const useUIStore = create<UIState>()(persist(
     theme: 'dark',
     selectedCity: 'Mumbai',
     hasSelectedCity: false,
+    cityPickerOpen: false,
+    setCityPickerOpen: (open) => set({ cityPickerOpen: open }),
 
     setSearchOpen: (open) => set({ isSearchOpen: open }),
     setMobileMenuOpen: (open) => set({ isMobileMenuOpen: open }),
     openModal: (modal) => set({ activeModal: modal }),
     closeModal: () => set({ activeModal: null }),
     toggleTheme: () => set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
-    setSelectedCity: (city) => set({ selectedCity: city, hasSelectedCity: true }),
+    setSelectedCity: (city) => set({ selectedCity: city, hasSelectedCity: true, cityPickerOpen: false }),
   }),
   {
     name: 'cineflow-ui',

@@ -4,7 +4,7 @@ import {
   Sparkles, MapPin, Clock, ArrowRight,
   ChevronDown, ChevronUp, Mail, Phone, Send, Info,
   ShieldCheck, FileText, Landmark, RefreshCw
-} from 'lucide-react';
+} from '../components/ui/icons';
 import toast from 'react-hot-toast';
 
 // ── SHARED PAGE CONTAINER WITH GRADIENT BACKGROUND ──
@@ -15,15 +15,13 @@ function PageWrapper({ title, subtitle, children }: { title: string; subtitle?: 
       animate={{ opacity: 1, y: 0 }} 
       exit={{ opacity: 0, y: -15 }}
       transition={{ duration: 0.4 }}
-      className="min-h-screen bg-cinema-black text-cinema-off-white pt-24 pb-16 px-4 sm:px-6 lg:px-8"
+      className="pt-12 px-4 sm:px-6"
     >
       <div className="max-w-4xl mx-auto">
-        <div className="text-center mb-12">
-          <h1 className="font-display text-4xl md:text-5xl font-black mb-4 bg-gradient-to-r from-cinema-off-white via-cinema-red/80 to-cinema-red bg-clip-text text-transparent">
-            {title}
-          </h1>
-          {subtitle && <p className="text-cinema-muted text-lg max-w-xl mx-auto">{subtitle}</p>}
-          <div className="w-24 h-1 bg-cinema-red mx-auto mt-6 rounded-full" />
+        <div className="mb-12">
+          <p className="eyebrow mb-3">CineFlow</p>
+          <h1 className="text-4xl md:text-5xl font-bold mb-4">{title}</h1>
+          {subtitle && <p className="text-cinema-muted text-lg max-w-2xl">{subtitle}</p>}
         </div>
         {children}
       </div>
@@ -37,7 +35,7 @@ export function About() {
     { value: '50M+', label: 'Tickets Booked' },
     { value: '150+', label: 'Cities Covered' },
     { value: '1,200+', label: 'Screens Connected' },
-    { value: '4.9★', label: 'Play Store Rating' },
+    { value: '4.9 / 5', label: 'Play Store rating' },
   ];
 
   const milestones = [
@@ -64,7 +62,7 @@ export function About() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {stats.map((s, i) => (
             <div key={i} className="bg-cinema-card border border-cinema-border/50 rounded-xl p-5 text-center">
-              <p className="text-3xl font-black text-cinema-red font-display">{s.value}</p>
+              <p className="text-3xl font-bold text-cinema-red font-display">{s.value}</p>
               <p className="text-cinema-muted text-xs font-semibold uppercase tracking-wider mt-1">{s.label}</p>
             </div>
           ))}
@@ -77,7 +75,7 @@ export function About() {
             {milestones.map((m, i) => (
               <div key={i} className="relative pl-8">
                 <div className="absolute -left-[9px] top-1.5 w-4 h-4 rounded-full bg-cinema-red border-4 border-cinema-black" />
-                <span className="text-xs font-black text-cinema-red tracking-wider uppercase font-mono">{m.year}</span>
+                <span className="text-xs font-bold text-cinema-red tracking-wider uppercase font-mono">{m.year}</span>
                 <h4 className="font-bold text-cinema-off-white text-base mt-1">{m.title}</h4>
                 <p className="text-cinema-muted text-sm mt-1 leading-relaxed">{m.desc}</p>
               </div>
@@ -130,7 +128,7 @@ export function Careers() {
               </div>
               <button 
                 onClick={() => handleApply(job.title)}
-                className="bg-cinema-red hover:bg-cinema-red-dark text-white font-bold px-5 py-2.5 rounded-lg text-sm transition-all flex items-center justify-center gap-1.5 self-start sm:self-auto"
+                className="btn-primary"
               >
                 Apply Now <ArrowRight className="w-4 h-4" />
               </button>
@@ -327,7 +325,7 @@ export function Contact() {
                 value={form.name} 
                 onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
                 placeholder="Tony Stark" 
-                className="w-full bg-cinema-black border border-cinema-border text-cinema-off-white placeholder-cinema-muted rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-cinema-red transition-colors" 
+                className="input-field" 
               />
             </div>
             <div>
@@ -338,7 +336,7 @@ export function Contact() {
                 value={form.email} 
                 onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
                 placeholder="tony@stark.com" 
-                className="w-full bg-cinema-black border border-cinema-border text-cinema-off-white placeholder-cinema-muted rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-cinema-red transition-colors" 
+                className="input-field" 
               />
             </div>
           </div>
@@ -349,7 +347,7 @@ export function Contact() {
               value={form.subject} 
               onChange={e => setForm(f => ({ ...f, subject: e.target.value }))}
               placeholder="Booking Issue" 
-              className="w-full bg-cinema-black border border-cinema-border text-cinema-off-white placeholder-cinema-muted rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-cinema-red transition-colors" 
+              className="input-field" 
             />
           </div>
           <div>
@@ -360,7 +358,7 @@ export function Contact() {
               value={form.message} 
               onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
               placeholder="Your support request details here..." 
-              className="w-full bg-cinema-black border border-cinema-border text-cinema-off-white placeholder-cinema-muted rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-cinema-red resize-none transition-colors" 
+              className="input-field resize-none" 
             />
           </div>
           <button 
@@ -392,7 +390,7 @@ export function Refunds() {
         <div className="grid sm:grid-cols-2 gap-4">
           {policies.map((p, i) => (
             <div key={i} className="bg-cinema-card border border-cinema-border rounded-xl p-5 space-y-3">
-              <div className="w-9 h-9 rounded-lg bg-cinema-red/10 border border-cinema-red/30 flex items-center justify-center text-cinema-red">
+              <div className="w-9 h-9 rounded-xl bg-cinema-red/10 border border-cinema-red/30 flex items-center justify-center text-cinema-red">
                 <p.icon className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-cinema-off-white text-sm">{p.title}</h3>

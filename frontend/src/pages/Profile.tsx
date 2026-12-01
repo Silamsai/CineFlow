@@ -1,201 +1,172 @@
-import { useRef, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { useAuthContext } from '../context/AuthContext';
-import { User, Mail, Calendar, LogOut, Camera, Heart, Film, Star } from 'lucide-react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Camera, Mail, LogOut, Heart, Film, Ticket, User, Phone, LoaderCircle, X, Star } from '../components/ui/icons';
+import { loadLocalBookings } from '../utils/localBookings';
+import { posterFallback } from '../utils/movie';
+
+const MAX_AVATAR_BYTES = 1024 * 1024;
 
 export default function Profile() {
   const { user, updateUser, logout } = useAuthContext();
   const navigate = useNavigate();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [form, setForm] = useState({ firstName: user?.firstName ?? '', lastName: user?.lastName ?? '', phone: user?.phone ?? '' });
+  const [saving, setSaving] = useState(false);
 
   if (!user) return null;
 
-  const handleLogout = () => {
-    logout();
-    navigate('/');
-  };
+  const favMovies = user.favoriteMovies || [];
+  const favActors = user.favoriteActors || [];
+  const ticketCount = loadLocalBookings(user).length;
+  const dirty = form.firstName !== (user.firstName ?? '') || form.lastName !== (user.lastName ?? '') || form.phone !== (user.phone ?? '');
+  const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase() || 'U';
 
-  const handleImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === 'string') updateUser({ profileImage: reader.result });
-      };
-      reader.readAsDataURL(file);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!form.firstName.trim()) { toast.error('First name is required'); return; }
+    setSaving(true);
+    try {
+      await updateUser({ firstName: form.firstName.trim(), lastName: form.lastName.trim(), phone: form.phone.trim() });
+      toast.success('Profile updated');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not save changes');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const favMovies = user.favoriteMovies || [];
-  const favActors = user.favoriteActors || [];
+  const uploadAvatar = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_AVATAR_BYTES) { toast.error('Choose an image under 1 MB'); return; }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        updateUser({ profileImage: reader.result }).then(() => toast.success('Photo updated')).catch(() => toast.error('Could not update photo'));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const removeMovie = (id?: string) => updateUser({ favoriteMovies: favMovies.filter(m => m.id !== id) }).catch(() => toast.error('Could not update'));
+  const removeActor = (name?: string) => updateUser({ favoriteActors: favActors.filter(a => a.name !== name) }).catch(() => toast.error('Could not update'));
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-12 pt-24 min-h-screen">
-      <div className="flex items-center gap-4 mb-8">
-        <h1 className="font-display text-4xl font-bold text-cinema-off-white">My Profile</h1>
-      </div>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-10">
+      <p className="eyebrow mb-2">Account</p>
+      <h1 className="text-4xl font-bold">Profile</h1>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {/* Profile Card */}
-        <div className="md:col-span-1">
-          <div className="card text-center py-10 px-6">
-            <div className="relative w-32 h-32 mx-auto mb-6 group">
-              <div className="w-full h-full rounded-full bg-cinema-dark border-4 border-cinema-red overflow-hidden shadow-[0_0_20px_rgba(229,9,20,0.3)]">
-                {user.profileImage ? (
-                  <img src={user.profileImage} alt={user.firstName} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-4xl font-bold text-cinema-off-white">
-                    {user.firstName?.charAt(0) || 'U'}
-                  </div>
-                )}
-              </div>
-              
-              <button 
-                onClick={() => fileInputRef.current?.click()}
-                className="absolute inset-0 bg-black/60 rounded-full flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer border-4 border-transparent"
-              >
-                <Camera className="w-8 h-8 text-white mb-1" />
-                <span className="text-xs text-white font-medium">Change</span>
-              </button>
-              <input 
-                type="file" 
-                ref={fileInputRef} 
-                onChange={handleImageUpload} 
-                accept="image/*" 
-                className="hidden" 
-              />
-            </div>
-            
-            <h2 className="font-display text-2xl font-bold text-cinema-off-white mb-1">
-              {user.firstName} {user.lastName}
-            </h2>
-            <p className="text-cinema-muted mb-6 flex items-center justify-center gap-2">
-              <Mail className="w-4 h-4" /> {user.email}
-            </p>
-
-            <button 
-              onClick={handleLogout}
-              className="w-full border border-cinema-red/50 text-cinema-red hover:bg-cinema-red hover:text-white font-bold py-2.5 rounded-lg transition-all flex items-center justify-center gap-2"
-            >
-              <LogOut className="w-4 h-4" /> Sign Out
+      <div className="grid lg:grid-cols-[300px_1fr] gap-6 mt-8 items-start">
+        {/* Identity */}
+        <aside className="panel p-6 text-center">
+          <div className="relative w-28 h-28 mx-auto">
+            {user.profileImage
+              ? <img src={user.profileImage} alt="" className="w-full h-full rounded-3xl object-cover" />
+              : <span className="w-full h-full rounded-3xl bg-cinema-red text-white text-3xl font-bold font-display flex items-center justify-center">{initials}</span>}
+            <button onClick={() => fileRef.current?.click()} aria-label="Change photo"
+              className="absolute -bottom-2 -right-2 icon-btn w-9 h-9 bg-cinema-dark">
+              <Camera className="w-4 h-4" />
             </button>
+            <input ref={fileRef} type="file" accept="image/*" onChange={uploadAvatar} className="hidden" />
           </div>
-        </div>
+          <h2 className="text-xl font-bold mt-5">{user.firstName} {user.lastName}</h2>
+          <p className="text-sm text-cinema-muted mt-1 flex items-center justify-center gap-1.5 truncate"><Mail className="w-4 h-4" /> {user.email}</p>
+          {user.createdAt && <p className="text-xs text-cinema-muted mt-2">Member since {new Date(user.createdAt).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</p>}
 
-        {/* Details Card */}
-        <div className="md:col-span-2">
-          <div className="card h-full">
-            <h3 className="font-display text-xl font-bold text-cinema-off-white mb-6 border-b border-cinema-border pb-4">
-              Account Information
-            </h3>
-            
-            <div className="space-y-6">
-              <div className="flex items-start gap-4 p-4 rounded-xl bg-cinema-dark/50 border border-cinema-border/50">
-                <div className="w-10 h-10 rounded-lg bg-cinema-black flex items-center justify-center text-cinema-red">
-                  <User className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-cinema-muted text-sm mb-1">Full Name</p>
-                  <p className="text-cinema-off-white font-medium text-lg">
-                    {user.firstName} {user.lastName}
-                  </p>
-                </div>
+          <div className="grid grid-cols-2 gap-2 mt-6">
+            <Link to="/my-bookings" className="card card-hover p-3 text-left">
+              <Ticket className="w-4 h-4 text-cinema-red-light" />
+              <p className="text-xl font-bold font-display mt-2">{ticketCount}</p>
+              <p className="text-xs text-cinema-muted">Tickets</p>
+            </Link>
+            <div className="card p-3 text-left">
+              <Heart className="w-4 h-4 text-cinema-red-light" />
+              <p className="text-xl font-bold font-display mt-2">{favMovies.length + favActors.length}</p>
+              <p className="text-xs text-cinema-muted">Favourites</p>
+            </div>
+          </div>
+
+          <button onClick={() => { logout(); navigate('/'); }} className="btn-outline w-full mt-6 text-cinema-red-light">
+            <LogOut className="w-4 h-4" /> Sign out
+          </button>
+        </aside>
+
+        <div className="space-y-6">
+          {/* Details */}
+          <form onSubmit={save} className="panel p-6">
+            <h2 className="text-lg font-bold">Personal details</h2>
+            <p className="text-sm text-cinema-muted mt-1">Used on your tickets and receipts.</p>
+            <div className="grid sm:grid-cols-2 gap-4 mt-6">
+              <div>
+                <label htmlFor="p-first" className="label">First name</label>
+                <div className="relative"><User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cinema-muted" />
+                  <input id="p-first" className="input-field pl-10" value={form.firstName} onChange={e => setForm(f => ({ ...f, firstName: e.target.value }))} autoComplete="given-name" /></div>
               </div>
-
-              <div className="flex items-start gap-4 p-4 rounded-xl bg-cinema-dark/50 border border-cinema-border/50">
-                <div className="w-10 h-10 rounded-lg bg-cinema-black flex items-center justify-center text-cinema-red">
-                  <Mail className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-cinema-muted text-sm mb-1">Email Address</p>
-                  <p className="text-cinema-off-white font-medium text-lg">
-                    {user.email}
-                  </p>
-                </div>
+              <div>
+                <label htmlFor="p-last" className="label">Last name</label>
+                <input id="p-last" className="input-field" value={form.lastName} onChange={e => setForm(f => ({ ...f, lastName: e.target.value }))} autoComplete="family-name" />
               </div>
-
-              <div className="flex items-start gap-4 p-4 rounded-xl bg-cinema-dark/50 border border-cinema-border/50">
-                <div className="w-10 h-10 rounded-lg bg-cinema-black flex items-center justify-center text-cinema-red">
-                  <Calendar className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-cinema-muted text-sm mb-1">Member Since</p>
-                  <p className="text-cinema-off-white font-medium text-lg">
-                    {user.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', {
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric'
-                    }) : 'Recently'}
-                  </p>
-                </div>
+              <div>
+                <label htmlFor="p-email" className="label">Email</label>
+                <div className="relative"><Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cinema-muted" />
+                  <input id="p-email" className="input-field pl-10 opacity-70" value={user.email} disabled /></div>
+              </div>
+              <div>
+                <label htmlFor="p-phone" className="label">Phone</label>
+                <div className="relative"><Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cinema-muted" />
+                  <input id="p-phone" type="tel" className="input-field pl-10" placeholder="+91 98765 43210" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} autoComplete="tel" /></div>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
+            <div className="flex justify-end gap-2 mt-6">
+              {dirty && <button type="button" onClick={() => setForm({ firstName: user.firstName ?? '', lastName: user.lastName ?? '', phone: user.phone ?? '' })} className="btn-ghost">Cancel</button>}
+              <button type="submit" disabled={!dirty || saving} className="btn-primary">
+                {saving ? <LoaderCircle className="w-4 h-4 animate-spin" /> : 'Save changes'}
+              </button>
+            </div>
+          </form>
 
-      {/* Favorites Section */}
-      <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-8">
-        {/* Favorite Movies */}
-        <div className="card">
-          <div className="flex items-center gap-2 mb-6 border-b border-cinema-border pb-4">
-            <Film className="w-6 h-6 text-cinema-red" />
-            <h3 className="font-display text-xl font-bold text-cinema-off-white">Favorite Movies</h3>
-          </div>
-          
-          {favMovies.length === 0 ? (
-            <div className="text-center py-8 text-cinema-muted">
-              <Heart className="w-12 h-12 mx-auto mb-3 opacity-20" />
-              <p>You haven't liked any movies yet.</p>
-              <Link to="/movies" className="text-cinema-red hover:underline text-sm mt-2 inline-block">Explore Movies</Link>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {favMovies.map((movie, idx) => (
-                <Link key={idx} to={`/movies/${movie.id}`} className="flex items-center gap-4 p-3 rounded-xl hover:bg-cinema-dark transition-colors group">
-                  <img src={movie.poster} alt={movie.title} className="w-12 h-16 object-cover rounded shadow-lg group-hover:scale-105 transition-transform" />
-                  <div>
-                    <h4 className="text-cinema-off-white font-medium group-hover:text-cinema-red transition-colors">{movie.title}</h4>
-                    <p className="text-cinema-muted text-xs">{movie.genre}</p>
-                  </div>
-                  <Heart className="w-5 h-5 text-cinema-red ml-auto fill-cinema-red" />
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
+          {/* Favourites */}
+          <section className="panel p-6">
+            <h2 className="text-lg font-bold flex items-center gap-2"><Film className="w-5 h-5 text-cinema-red-light" /> Favourite movies</h2>
+            {favMovies.length === 0 ? (
+              <p className="text-sm text-cinema-muted mt-3">Tap Save on any movie page to keep it here. <Link to="/movies" className="text-cinema-red-light hover:underline">Browse movies</Link></p>
+            ) : (
+              <ul className="grid sm:grid-cols-2 gap-3 mt-5">
+                {favMovies.map(m => (
+                  <li key={m.id} className="card p-3 flex items-center gap-3">
+                    <Link to={`/movies/${m.id}`} className="flex items-center gap-3 min-w-0 flex-1 group">
+                      <img src={m.poster || posterFallback(m.title ?? '', 48, 72)} alt="" className="w-11 h-16 rounded-lg object-cover flex-shrink-0" />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold truncate group-hover:text-cinema-red-light">{m.title}</span>
+                        <span className="block text-xs text-cinema-muted truncate">{m.genre}</span>
+                      </span>
+                    </Link>
+                    <button onClick={() => removeMovie(m.id)} className="icon-btn w-8 h-8" aria-label={`Remove ${m.title}`}><X className="w-4 h-4" /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-        {/* Favorite Actors */}
-        <div className="card">
-          <div className="flex items-center gap-2 mb-6 border-b border-cinema-border pb-4">
-            <Star className="w-6 h-6 text-cinema-red" />
-            <h3 className="font-display text-xl font-bold text-cinema-off-white">Favorite Actors</h3>
-          </div>
-          
-          {favActors.length === 0 ? (
-            <div className="text-center py-8 text-cinema-muted">
-              <User className="w-12 h-12 mx-auto mb-3 opacity-20" />
-              <p>You haven't liked any actors yet.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-4">
-              {favActors.map((actor, idx) => (
-                <div key={idx} className="flex items-center gap-3 p-3 rounded-xl bg-cinema-dark/50 border border-cinema-border/30">
-                  <div className="w-10 h-10 rounded-full bg-cinema-card flex items-center justify-center overflow-hidden">
-                    {actor.image ? (
-                      <img src={actor.image} alt={actor.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <User className="w-5 h-5 text-cinema-muted" />
-                    )}
-                  </div>
-                  <div className="truncate">
-                    <p className="text-cinema-off-white text-sm font-medium truncate">{actor.name}</p>
-                  </div>
-                  <Heart className="w-4 h-4 text-cinema-red ml-auto flex-shrink-0 fill-cinema-red" />
-                </div>
-              ))}
-            </div>
-          )}
+          <section className="panel p-6">
+            <h2 className="text-lg font-bold flex items-center gap-2"><Star className="w-5 h-5 text-cinema-red-light" /> Favourite actors</h2>
+            {favActors.length === 0 ? (
+              <p className="text-sm text-cinema-muted mt-3">Like cast members on a movie page to follow them here.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2 mt-5">
+                {favActors.map(a => (
+                  <span key={a.name} className="chip pr-1.5">
+                    {a.name}
+                    <button onClick={() => removeActor(a.name)} className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-cinema-border" aria-label={`Remove ${a.name}`}>
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       </div>
     </div>

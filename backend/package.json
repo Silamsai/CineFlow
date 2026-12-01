@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "tsx --env-file=.env scripts/migrate.ts",
     "db:seed": "tsx --env-file=.env scripts/seed.ts",
-    "db:check": "tsx --env-file=.env scripts/check-movies.ts"
+    "db:check": "tsx --env-file=.env scripts/check-movies.ts",
+    "db:sync-tmdb": "tsx --env-file=.env scripts/sync-tmdb.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

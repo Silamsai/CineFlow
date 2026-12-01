@@ -25,12 +25,13 @@ export default {
         },
       },
       fontFamily: {
-        display: ['Playfair Display', 'Georgia', 'serif'],
+        display: ['"Space Grotesk"', 'Inter', 'system-ui', 'sans-serif'],
         body:    ['Inter', 'system-ui', 'sans-serif'],
+        logo:    ['Unbounded', '"Space Grotesk"', 'system-ui', 'sans-serif'],
       },
       backgroundImage: {
-        'cinema-gradient': 'linear-gradient(135deg, #0a0a0a 0%, #1a0000 50%, #0a0a0a 100%)',
-        'red-gradient':    'linear-gradient(135deg, #E50914 0%, #FF2D2D 50%, #B20710 100%)',
+        'cinema-gradient': 'linear-gradient(180deg, #0A0A0B 0%, #121215 100%)',
+        'red-gradient':    'linear-gradient(135deg, #E5243B 0%, #FF5C6A 100%)',
         'card-gradient':   'linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.9) 100%)',
       },
       animation: {
@@ -57,8 +58,9 @@ export default {
         ripple:   { '0%': { width: '0', height: '0', opacity: '0.5' }, '100%': { width: '300px', height: '300px', opacity: '0', transform: 'translate(-50%,-50%)' } },
       },
       boxShadow: {
-        'red':  '0 0 20px rgba(229,9,20,0.3)',
-        'card': '0 25px 50px rgba(0,0,0,0.5)',
+        'red':  '0 8px 24px -8px rgba(229,36,59,0.45)',
+        'card': '0 1px 2px rgba(0,0,0,0.3), 0 12px 32px -12px rgba(0,0,0,0.5)',
+        'pop':  '0 24px 64px -16px rgba(0,0,0,0.6)',
       },
     },
   },

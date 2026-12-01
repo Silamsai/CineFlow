@@ -1,11 +1,11 @@
 import { useEffect, type ReactNode } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { useAuthContext } from './context/AuthContext';
 import Navbar from './components/Common/Navbar';
 import Footer from './components/Common/Footer';
 import { PageLoader } from './components/Common/LoadingSpinner';
-import FilmReel from './components/Effects/FilmReel';
 import { useUIStore } from './store';
+import { Clapperboard } from './components/ui/icons';
 
 import Home from './pages/Home';
 import Movies from './pages/Movies';
@@ -22,6 +22,7 @@ import AdminTheatersPage from './pages/Admin/Theaters';
 import AdminBookingsPage from './pages/Admin/Bookings';
 import AdminUsersPage from './pages/Admin/Users';
 import AdminLayout from './layouts/AdminLayout';
+import { Login, Signup } from './pages/Auth';
 import { About, Careers, Press, Blog, Help, Contact, Refunds, Privacy } from './pages/StaticPages';
 
 // ── Admin auth via localStorage & Context ───────────────────────────────────
@@ -39,10 +40,11 @@ function AdminRoute({ children }: { children: ReactNode }) {
 // ── User route ─────────────────────────────────────────────────────────────
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isSignedIn, isLoaded } = useAuthContext();
+  const location = useLocation();
   if (!isLoaded) return <PageLoader />;
   if (!isSignedIn) {
-    // Redirect to home — AuthModal will open when they try to book
-    return <Navigate to="/" replace />;
+    // Send them to sign in, then straight back here
+    return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   }
   return children;
 }
@@ -51,8 +53,7 @@ function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col bg-cinema-black">
       <Navbar />
-      <FilmReel />
-      <div className="flex-1">{children}</div>
+      <main className="flex-1 pt-16">{children}</main>
       <Footer />
     </div>
   );
@@ -60,11 +61,14 @@ function PublicLayout({ children }: { children: ReactNode }) {
 
 function NotFound() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center text-center px-4">
-      <h1 className="font-display text-8xl font-black text-cinema-red mb-4">404</h1>
-      <p className="text-cinema-off-white text-2xl mb-2">Scene Not Found</p>
-      <p className="text-cinema-muted mb-8">The page you're looking for doesn't exist.</p>
-      <a href="/" className="btn-primary px-8 py-3">Back to Home</a>
+    <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-4">
+      <span className="w-14 h-14 rounded-2xl bg-cinema-red/15 text-cinema-red-light flex items-center justify-center mb-6">
+        <Clapperboard className="w-7 h-7" />
+      </span>
+      <p className="eyebrow mb-2">Error 404</p>
+      <h1 className="text-4xl font-bold mb-3">This scene was cut</h1>
+      <p className="text-cinema-muted mb-8 max-w-sm">The page you're looking for doesn't exist or has moved.</p>
+      <Link to="/" className="btn-primary">Back to home</Link>
     </div>
   );
 }
@@ -92,6 +96,10 @@ export default function App() {
         <Route path="users"    element={<AdminUsersPage />} />
         <Route path="payments" element={<AdminBookingsPage />} />
       </Route>
+
+      {/* Auth */}
+      <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<Signup />} />
 
       {/* Public */}
       <Route path="/" element={<PublicLayout><Home /></PublicLayout>} />

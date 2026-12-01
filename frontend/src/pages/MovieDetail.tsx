@@ -1,427 +1,363 @@
 import { useState, useMemo } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Star, Clock, Calendar, Film, Play, ChevronLeft, Heart, Loader2, Ticket, AlertTriangle, MapPin } from 'lucide-react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
+import { Star, Clock, Calendar, Film, Play, ChevronLeft, Heart, Ticket, MapPin, Languages, Monitor, Clapperboard, User } from '../components/ui/icons';
 import { movieService, showService } from '../services';
 import { useAuthContext } from '../context/AuthContext';
 import { useUIStore } from '../store';
-import toast from 'react-hot-toast';
-import LiquidButton from '../components/Effects/LiquidButton';
-import PerspectiveTilt from '../components/Effects/PerspectiveTilt';
-import TheaterDoors from '../components/Effects/TheaterDoors';
+import PosterCard from '../components/Movies/PosterCard';
+import { posterFallback, ratingOf } from '../utils/movie';
 import { asObj, type BookingDraft, type Show, type Theater } from '../types';
 
 const theaterOf = (show: Show) => asObj<Theater>(show.theaterId);
-
-function formatDuration(min: number) {
-  const h = Math.floor(min / 60), m = min % 60;
-  return `${h}h ${m}m`;
-}
+const dayKey = (iso: string) => new Date(iso).toDateString();
+const formatRuntime = (min?: number) => (min ? `${Math.floor(min / 60)}h ${min % 60}m` : null);
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
 export default function MovieDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user, isSignedIn, updateUser } = useAuthContext();
-  const { selectedCity } = useUIStore();
-  const [showAuthHint, setShowAuthHint] = useState(false);
-  const [theaterDoorShow, setTheaterDoorShow] = useState<Show | null>(null);
+  const { selectedCity, setSelectedCity, setCityPickerOpen } = useUIStore();
 
-  const { data: movieRes, isLoading: movieLoading } = useQuery({
+  const { data: movie, isLoading: movieLoading } = useQuery({
     queryKey: ['movie', id],
-    queryFn: () => movieService.getById(id!),
+    queryFn: () => movieService.getById(id!).then(r => r.data.data),
     enabled: !!id,
   });
-
-  const { data: showsRes, isLoading: showsLoading } = useQuery({
+  const { data: shows = [], isLoading: showsLoading } = useQuery({
     queryKey: ['movieShows', id],
-    queryFn: () => showService.getAll({ movieId: id }),
+    queryFn: () => showService.getAll({ movieId: id }).then(r => r.data.data),
     enabled: !!id,
   });
-
-  const movie = movieRes?.data?.data;
-  const shows = useMemo(() => showsRes?.data?.data || [], [showsRes]);
-
-  // Show filters reset to 'All' whenever the movie or city changes
-  const filterKey = `${id}|${selectedCity}`;
-  const [showFilter, setShowFilter] = useState({ key: filterKey, lang: 'All', format: 'All' });
-  const activeShowLang = showFilter.key === filterKey ? showFilter.lang : 'All';
-  const activeShowFormat = showFilter.key === filterKey ? showFilter.format : 'All';
-  const setActiveShowLang = (lang: string) => setShowFilter({ key: filterKey, lang, format: activeShowFormat });
-  const setActiveShowFormat = (format: string) => setShowFilter({ key: filterKey, lang: activeShowLang, format });
-
-  // Shows in the selected city
-  const cityShows = useMemo(() => {
-    return shows.filter(s => {
-      const city = theaterOf(s)?.city;
-      return !city || city.toLowerCase() === selectedCity.toLowerCase();
-    });
-  }, [shows, selectedCity]);
-
-  const availableLangs = useMemo(() => {
-    const langs = new Set<string>();
-    cityShows.forEach(s => { if (s.language) langs.add(s.language); });
-    return Array.from(langs);
-  }, [cityShows]);
-
-  const availableFormats = useMemo(() => {
-    const fmts = new Set<string>();
-    cityShows.forEach(s => { if (s.format) fmts.add(s.format); });
-    return Array.from(fmts);
-  }, [cityShows]);
-
-  const filteredShows = useMemo(() => {
-    return cityShows.filter(s => {
-      const langOk = activeShowLang === 'All' || s.language === activeShowLang;
-      const fmtOk = activeShowFormat === 'All' || s.format === activeShowFormat;
-      return langOk && fmtOk;
-    });
-  }, [cityShows, activeShowLang, activeShowFormat]);
-
   const { data: recommendRes } = useQuery({
-    queryKey: ['recommendMovies', movie?.genre],
-    queryFn: () => movieService.getAll({ limit: 12 }),
+    queryKey: ['movies', 'recommend'],
+    queryFn: () => movieService.getAll({ limit: 12 }).then(r => r.data.data),
     enabled: !!movie,
   });
+  const recommended = (recommendRes || []).filter(m => m._id !== id && !m.isComingSoon).slice(0, 6);
 
-  const recommended = (recommendRes?.data?.data || []).filter(m => m._id !== id).slice(0, 6);
+  // Shows in the selected city, grouped by day
+  const cityShows = useMemo(() => shows.filter(s => {
+    const city = theaterOf(s)?.city;
+    return !city || city.toLowerCase() === selectedCity.toLowerCase();
+  }), [shows, selectedCity]);
+  const days = useMemo(() => [...new Set(cityShows.map(s => dayKey(s.showTime)))], [cityShows]);
+  // Other cities showing this movie, busiest first (offered when this city has none)
+  const otherCities = useMemo(() => {
+    const counts = new Map<string, number>();
+    shows.forEach(s => {
+      const city = theaterOf(s)?.city;
+      if (city && city.toLowerCase() !== selectedCity.toLowerCase()) counts.set(city, (counts.get(city) ?? 0) + 1);
+    });
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([city]) => city);
+  }, [shows, selectedCity]);
 
-  if (movieLoading || showsLoading) {
+  // Filters reset whenever the movie or city changes
+  const filterKey = `${id}|${selectedCity}`;
+  const [filter, setFilter] = useState({ key: filterKey, day: '', lang: 'All' });
+  const current = filter.key === filterKey ? filter : { key: filterKey, day: '', lang: 'All' };
+  const activeDay = days.includes(current.day) ? current.day : days[0] ?? '';
+  const languages = useMemo(() => [...new Set(cityShows.map(s => s.language).filter(Boolean))], [cityShows]);
+  const setDay = (day: string) => setFilter({ ...current, day });
+  const setLang = (lang: string) => setFilter({ ...current, day: activeDay, lang });
+
+  const theatersForDay = useMemo(() => {
+    const groups = new Map<string, { theater?: Theater; shows: Show[] }>();
+    cityShows
+      .filter(s => dayKey(s.showTime) === activeDay && (current.lang === 'All' || s.language === current.lang))
+      .sort((a, b) => a.showTime.localeCompare(b.showTime))
+      .forEach(s => {
+        const t = theaterOf(s);
+        const key = t?._id ?? String(s.theaterId);
+        if (!groups.has(key)) groups.set(key, { theater: t, shows: [] });
+        groups.get(key)!.shows.push(s);
+      });
+    return [...groups.values()];
+  }, [cityShows, activeDay, current.lang]);
+
+  if (movieLoading) {
     return (
-      <div className="min-h-screen bg-cinema-black pt-28 flex flex-col items-center justify-center text-cinema-muted">
-        <Loader2 className="w-10 h-10 text-cinema-red animate-spin mb-4" />
-        <p className="text-sm font-semibold tracking-wider uppercase">Loading Movie Details...</p>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 grid md:grid-cols-[280px_1fr] gap-10" aria-busy="true">
+        <div className="aspect-[2/3] rounded-2xl shimmer" />
+        <div className="space-y-4"><div className="h-10 w-2/3 rounded shimmer" /><div className="h-4 w-1/2 rounded shimmer" /><div className="h-32 rounded-2xl shimmer" /></div>
       </div>
     );
   }
 
   if (!movie) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center text-center px-4 pt-20">
-        <Film className="w-16 h-16 text-cinema-red mx-auto mb-4 opacity-50" />
-        <h1 className="font-display text-3xl font-bold text-cinema-off-white mb-2">Movie Not Found</h1>
-        <p className="text-cinema-muted mb-6">This movie doesn't exist in our system.</p>
-        <Link to="/movies" className="btn-primary px-6 py-3">Browse Movies</Link>
+      <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
+        <Film className="w-12 h-12 text-cinema-muted" />
+        <h1 className="text-3xl font-bold mt-5">Movie not found</h1>
+        <p className="text-cinema-muted mt-2">It may have been removed or the link is wrong.</p>
+        <Link to="/movies" className="btn-primary mt-8">Browse movies</Link>
       </div>
     );
   }
 
-  const handleBookShow = (show: Show) => {
-    if (!isSignedIn) { setShowAuthHint(true); return; }
-    // Store booking session
+  const rating = ratingOf(movie);
+  const cast = movie.castDetails?.length
+    ? movie.castDetails
+    : (movie.cast ?? []).map(name => ({ name, character: '', profileUrl: '' }));
+  const isFavorite = !!user?.favoriteMovies?.some(m => m.id === movie._id);
+
+  const toggleFavorite = () => {
+    if (!isSignedIn || !user) { toast.error('Sign in to save favourites'); return; }
+    const favs = user.favoriteMovies || [];
+    updateUser({
+      favoriteMovies: isFavorite
+        ? favs.filter(m => m.id !== movie._id)
+        : [...favs, { id: movie._id, title: movie.title, poster: movie.posterUrl, genre: movie.genre?.join(', ') }],
+    }).then(() => toast.success(isFavorite ? 'Removed from favourites' : 'Added to favourites'))
+      .catch(() => toast.error('Could not update favourites'));
+  };
+
+  const toggleActor = (name: string) => {
+    if (!isSignedIn || !user) { toast.error('Sign in to save favourites'); return; }
+    const favs = user.favoriteActors || [];
+    const liked = favs.some(a => a.name === name);
+    updateUser({ favoriteActors: liked ? favs.filter(a => a.name !== name) : [...favs, { name }] })
+      .catch(() => toast.error('Could not update favourites'));
+  };
+
+  const book = (show: Show) => {
     const draft: Omit<BookingDraft, 'selectedSeats' | 'total'> = {
-      movie: {
-        _id: movie._id,
-        title: movie.title,
-        posterUrl: movie.posterUrl,
-        genre: movie.genre,
-        duration: movie.duration,
-      },
+      movie: { _id: movie._id, title: movie.title, posterUrl: movie.posterUrl, genre: movie.genre, duration: movie.duration },
       show: {
-        _id: show._id,
-        showTime: show.showTime,
-        format: show.format,
-        language: show.language,
-        theaterId: {
-          name: theaterOf(show)?.name,
-          city: theaterOf(show)?.city,
-        },
-        pricing: show.pricing,
+        _id: show._id, showTime: show.showTime, format: show.format, language: show.language,
+        theaterId: { name: theaterOf(show)?.name, city: theaterOf(show)?.city }, pricing: show.pricing,
       },
     };
     sessionStorage.setItem('cineflow_booking', JSON.stringify(draft));
-    // Trigger theater doors animation
-    setTheaterDoorShow(show);
+    const target = `/booking/${show._id}`;
+    navigate(isSignedIn ? target : `/login?next=${encodeURIComponent(target)}`);
   };
 
-  const handleTheaterDoorsClose = () => {
-    setTheaterDoorShow(null);
-  };
-
-  const isFavoriteMovie = user?.favoriteMovies?.some(m => m.id === movie._id);
-
-  const toggleFavoriteMovie = () => {
-    if (!isSignedIn || !user) { toast.error('Please sign in to save favorites'); return; }
-    let favs = user.favoriteMovies || [];
-    if (isFavoriteMovie) {
-      favs = favs.filter(m => m.id !== movie._id);
-      toast.success('Removed from favorites');
-    } else {
-      favs = [...favs, { id: movie._id, title: movie.title, poster: movie.posterUrl, genre: movie.genre?.join(', ') }];
-      toast.success('Added to favorites!');
-    }
-    updateUser({ favoriteMovies: favs });
-  };
-
-  const toggleFavoriteActor = (actorName: string) => {
-    if (!isSignedIn || !user) { toast.error('Please sign in to save favorites'); return; }
-    let favs = user.favoriteActors || [];
-    const isFav = favs.some(a => a.name === actorName);
-    if (isFav) {
-      favs = favs.filter(a => a.name !== actorName);
-      toast.success(`Removed ${actorName}`);
-    } else {
-      favs = [...favs, { name: actorName }];
-      toast.success(`Liked ${actorName}!`);
-    }
-    updateUser({ favoriteActors: favs });
-  };
+  const meta = [
+    { Icon: Clock, text: formatRuntime(movie.duration) },
+    { Icon: Calendar, text: movie.releaseDate ? new Date(movie.releaseDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : null },
+    { Icon: Languages, text: movie.language?.join(', ') },
+    { Icon: Monitor, text: movie.format?.join(', ') },
+  ].filter(m => m.text);
 
   return (
-    <main className="pt-14 pb-16 min-h-screen bg-cinema-black">
-      {/* Theater Doors Overlay */}
-      <AnimatePresence>
-        {theaterDoorShow && (
-          <TheaterDoors
-            movie={movie}
-            show={theaterDoorShow}
-            onClose={handleTheaterDoorsClose}
-          />
-        )}
-      </AnimatePresence>
+    <div>
+      {/* Backdrop */}
+      <div className="relative">
+        <div className="absolute inset-x-0 top-0 h-[520px] overflow-hidden" aria-hidden="true">
+          {movie.backdropUrl
+            ? <img src={movie.backdropUrl} alt="" className="w-full h-full object-cover opacity-40" />
+            : <img src={movie.posterUrl} alt="" className="w-full h-full object-cover blur-3xl scale-125 opacity-30" />}
+          <div className="absolute inset-0 bg-gradient-to-b from-cinema-black/30 via-cinema-black/75 to-cinema-black" />
+          <div className="absolute inset-0 bg-gradient-to-r from-cinema-black/80 to-transparent" />
+        </div>
 
-      {/* Hero banner */}
-      <div className="relative h-64 md:h-80 overflow-hidden">
-        <img src={(movie.posterUrl || '').replace('300/450', '1200/400')} alt={movie.title}
-          className="w-full h-full object-cover"
-          onError={e => { e.currentTarget.src = `https://placehold.co/1200x400/1a0000/E50914?text=${encodeURIComponent(movie.title)}`; }} />
-        <div className="absolute inset-0 bg-gradient-to-t from-cinema-black via-cinema-black/60 to-cinema-black/20" />
-        <Link to="/movies" className="absolute top-5 left-5 glass px-3 py-1.5 rounded-lg text-sm text-cinema-off-white flex items-center gap-1 hover:border-cinema-red/50 transition-all">
-          <ChevronLeft className="w-4 h-4" /> Back
-        </Link>
-      </div>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8">
+          <Link to="/movies" className="btn-ghost btn-sm -ml-3"><ChevronLeft className="w-4 h-4" /> All movies</Link>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-20 relative z-10">
-        <div className="grid lg:grid-cols-3 gap-8">
-          {/* Poster */}
-          <div className="lg:col-span-1">
-            <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="rounded-2xl overflow-hidden shadow-card border border-cinema-border max-w-xs mx-auto lg:max-w-none">
-              <img src={movie.posterUrl} alt={movie.title} className="w-full aspect-[2/3] object-cover"
-                onError={e => { e.currentTarget.src = `https://placehold.co/300x450/1a1a1a/E50914?text=${encodeURIComponent(movie.title)}`; }} />
-            </motion.div>
-            <LiquidButton variant="outline" size="md" className="w-full max-w-xs mx-auto lg:max-w-none mt-3">
-              <Play className="w-4 h-4" /> Watch Trailer
-            </LiquidButton>
-          </div>
+          <div className="grid md:grid-cols-[280px_1fr] gap-8 lg:gap-12 mt-6">
+            <motion.img initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+              src={movie.posterUrl || posterFallback(movie.title)} alt={`${movie.title} poster`}
+              onError={e => { e.currentTarget.src = posterFallback(movie.title); }}
+              className="w-48 md:w-full aspect-[2/3] object-cover rounded-2xl border border-white/10 shadow-pop" />
 
-          {/* Details */}
-          <div className="lg:col-span-2">
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-              <div className="flex items-start justify-between gap-4 mb-3">
-                <div>
-                  <span className="text-cinema-red text-xs font-semibold uppercase tracking-widest">{movie.certificate} • {movie.language?.join(' / ')}</span>
-                  <h1 className="font-display text-3xl md:text-4xl font-black text-cinema-off-white mt-1">{movie.title}</h1>
-                </div>
-                <button 
-                  onClick={toggleFavoriteMovie}
-                  className={`w-10 h-10 rounded-full border flex items-center justify-center transition-all flex-shrink-0
-                    ${isFavoriteMovie 
-                      ? 'border-cinema-red text-cinema-red bg-cinema-red/10 shadow-[0_0_15px_rgba(229,9,20,0.4)]' 
-                      : 'border-cinema-border text-cinema-muted hover:text-cinema-red hover:border-cinema-red hover:bg-cinema-red/5'}`}
-                >
-                  <Heart className={`w-5 h-5 ${isFavoriteMovie ? 'fill-cinema-red' : ''}`} />
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+              <div className="flex flex-wrap items-center gap-2 mb-4">
+                {movie.certificate && <span className="badge border border-cinema-border text-cinema-off-white">{movie.certificate}</span>}
+                {movie.genre?.map(g => <span key={g} className="badge bg-cinema-card text-cinema-muted">{g}</span>)}
+                {movie.isComingSoon && <span className="badge bg-amber-400 text-black">Coming soon</span>}
+              </div>
+              <h1 className="text-4xl lg:text-5xl font-bold leading-[1.05] text-balance">{movie.title}</h1>
+              {movie.tagline && <p className="mt-3 text-lg text-cinema-muted italic">{movie.tagline}</p>}
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-5 text-sm text-cinema-muted">
+                {rating && (
+                  <span className="flex items-center gap-1.5 text-cinema-off-white font-semibold">
+                    <Star className="w-4 h-4 text-amber-400" /> {rating}/10
+                    {!!movie.totalReviews && <span className="font-normal text-cinema-muted">({movie.totalReviews.toLocaleString('en-IN')} ratings)</span>}
+                  </span>
+                )}
+                {meta.map(({ Icon, text }) => <span key={text} className="flex items-center gap-1.5"><Icon className="w-4 h-4" /> {text}</span>)}
+              </div>
+
+              {movie.description && <p className="mt-6 max-w-2xl text-[15px] leading-relaxed text-cinema-muted">{movie.description}</p>}
+
+              <div className="flex flex-wrap gap-3 mt-7">
+                {!movie.isComingSoon && (
+                  <a href="#showtimes" className="btn-primary btn-lg"><Ticket className="w-4 h-4" /> Book tickets</a>
+                )}
+                {movie.trailerUrl && (
+                  <a href={movie.trailerUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-lg"><Play className="w-4 h-4" /> Trailer</a>
+                )}
+                <button onClick={toggleFavorite} aria-pressed={isFavorite} className="btn-secondary btn-lg">
+                  <Heart className={`w-4 h-4 ${isFavorite ? 'fill-cinema-red text-cinema-red' : ''}`} /> {isFavorite ? 'Saved' : 'Save'}
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 mb-4 text-sm text-cinema-muted">
-                {!movie.isComingSoon && (
-                  <span className="flex items-center gap-1.5">
-                    <Star className="w-4 h-4 text-cinema-red fill-cinema-red" />
-                    <span className="text-cinema-off-white font-semibold">{movie.averageRating}</span>/10 ({movie.votes || `${((movie.totalReviews ?? 0) / 1000).toFixed(1)}K`} votes)
-                  </span>
-                )}
-                {movie.duration && <span className="flex items-center gap-1.5"><Clock className="w-4 h-4" />{formatDuration(movie.duration)}</span>}
-                <span className="flex items-center gap-1.5 font-medium text-cinema-off-white">
-                  <Calendar className="w-4 h-4 text-cinema-red" />
-                  {movie.isComingSoon 
-                    ? `Releasing ${new Date(movie.releaseDate!).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}` 
-                    : new Date(movie.releaseDate!).getFullYear() || 2024}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap gap-2 mb-4">
-                {movie.genre?.map(g => <span key={g} className="px-3 py-1 rounded-full border border-cinema-red/30 bg-cinema-red/10 text-cinema-red text-xs font-medium">{g}</span>)}
-                {movie.format?.map(f => <span key={f} className="px-3 py-1 rounded-full border border-cinema-border bg-cinema-card text-cinema-muted text-xs">{f}</span>)}
-              </div>
-
-              {movie.description && (
-                <div className="mb-5">
-                  <h2 className="text-cinema-red text-xs font-semibold uppercase tracking-wider mb-2">Synopsis</h2>
-                  <p className="text-cinema-muted leading-relaxed">{movie.description}</p>
-                </div>
+              {movie.director && (
+                <p className="mt-6 text-sm"><span className="text-cinema-muted">Directed by</span> <span className="font-semibold">{movie.director}</span></p>
               )}
-
-              <div className="grid sm:grid-cols-2 gap-4 mb-6">
-                {movie.director && <div><h2 className="text-cinema-red text-xs font-semibold uppercase tracking-wider mb-1">Director</h2><p className="text-cinema-off-white text-sm">{movie.director}</p></div>}
-                {movie.cast && movie.cast.length > 0 && (
-                  <div>
-                    <h2 className="text-cinema-red text-xs font-semibold uppercase tracking-wider mb-2">Cast</h2>
-                    <div className="flex flex-wrap gap-2">
-                      {movie.cast.map(actor => {
-                        const isFav = user?.favoriteActors?.some(a => a.name === actor);
-                        return (
-                          <div key={actor} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cinema-border/50 bg-cinema-dark/50 hover:border-cinema-red/30 transition-colors">
-                            <span className="text-cinema-off-white text-sm">{actor}</span>
-                            <button onClick={() => toggleFavoriteActor(actor)} className="ml-1 text-cinema-muted hover:text-cinema-red transition-colors">
-                              <Heart className={`w-3.5 h-3.5 ${isFav ? 'text-cinema-red fill-cinema-red' : ''}`} />
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Auth hint */}
-              {showAuthHint && (
-                <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
-                  className="bg-cinema-red/10 border border-cinema-red/40 rounded-xl p-4 mb-4 text-sm text-cinema-off-white">
-                  <div className="flex items-center gap-2">
-                    <AlertTriangle className="w-5 h-5 text-cinema-red flex-shrink-0" />
-                    <span>Please <strong className="text-cinema-red">Sign In</strong> or <strong className="text-cinema-red">Sign Up</strong> to book tickets. Use the buttons in the top-right navbar.</span>
-                  </div>
-                </motion.div>
-              )}
-
-              {/* Shows */}
-              <div className="bg-cinema-dark border border-cinema-border rounded-2xl p-5">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 pb-4 border-b border-cinema-border/50">
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-cinema-off-white flex items-center gap-2">
-                      <Ticket className="w-5 h-5 text-cinema-red" />
-                      <span>Book Tickets</span>
-                    </h2>
-                    <p className="text-xs text-cinema-muted flex items-center gap-1 mt-1">
-                      <MapPin className="w-3.5 h-3.5 text-cinema-red" /> Shows in <strong className="text-cinema-off-white">{selectedCity}</strong> (Change in header)
-                    </p>
-                  </div>
-                </div>
-
-                {/* Filters */}
-                {cityShows.length > 0 && (
-                  <div className="space-y-3 mb-5 bg-cinema-black/40 p-3.5 rounded-xl border border-cinema-border/30">
-                    {/* Language Filters */}
-                    {availableLangs.length > 1 && (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs text-cinema-muted font-medium w-16">Language:</span>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <button onClick={() => setActiveShowLang('All')}
-                            className={`px-3 py-1 rounded-full text-xs font-semibold transition-all border ${activeShowLang === 'All' ? 'bg-cinema-red border-cinema-red text-white shadow-[0_0_10px_rgba(229,9,20,0.3)]' : 'border-cinema-border text-cinema-muted hover:text-cinema-off-white'}`}>
-                            All
-                          </button>
-                          {availableLangs.map(lang => (
-                            <button key={lang} onClick={() => setActiveShowLang(lang)}
-                              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all border ${activeShowLang === lang ? 'bg-cinema-red border-cinema-red text-white shadow-[0_0_10px_rgba(229,9,20,0.3)]' : 'border-cinema-border text-cinema-muted hover:text-cinema-off-white'}`}>
-                              {lang}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Format Filters */}
-                    {availableFormats.length > 1 && (
-                      <div className="flex items-center gap-2 flex-wrap border-t border-cinema-border/20 pt-2.5">
-                        <span className="text-xs text-cinema-muted font-medium w-16">Format:</span>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <button onClick={() => setActiveShowFormat('All')}
-                            className={`px-3 py-1 rounded-full text-xs font-semibold transition-all border ${activeShowFormat === 'All' ? 'bg-cinema-red border-cinema-red text-white shadow-[0_0_10px_rgba(229,9,20,0.3)]' : 'border-cinema-border text-cinema-muted hover:text-cinema-off-white'}`}>
-                            All
-                          </button>
-                          {availableFormats.map(fmt => (
-                            <button key={fmt} onClick={() => setActiveShowFormat(fmt)}
-                              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all border ${activeShowFormat === fmt ? 'bg-cinema-red border-cinema-red text-white shadow-[0_0_10px_rgba(229,9,20,0.3)]' : 'border-cinema-border text-cinema-muted hover:text-cinema-off-white'}`}>
-                              {fmt}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {movie.isComingSoon ? (
-                  <div className="text-center py-8 bg-cinema-black/40 rounded-xl border border-cinema-border/50">
-                    <Calendar className="w-8 h-8 text-yellow-500 mx-auto mb-2.5 opacity-80" />
-                    <p className="text-cinema-off-white text-sm font-semibold">Coming Soon to Theaters</p>
-                    <p className="text-xs text-cinema-muted mt-1 max-w-md mx-auto px-4 leading-relaxed">
-                      This movie is scheduled to release on <strong className="text-cinema-off-white">{new Date(movie.releaseDate!).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}</strong>. Ticket bookings will open closer to the release date!
-                    </p>
-                  </div>
-                ) : shows.length === 0 ? (
-                  <p className="text-cinema-muted text-sm text-center py-4">No shows available today.</p>
-                ) : cityShows.length === 0 ? (
-                  <div className="text-center py-6">
-                    <MapPin className="w-8 h-8 text-cinema-red mx-auto mb-2 opacity-50" />
-                    <p className="text-cinema-muted text-sm">No shows available in <span className="text-cinema-off-white font-semibold">{selectedCity}</span> today.</p>
-                    <p className="text-xs text-cinema-muted mt-1">Please select another city in the top navigation bar to see shows.</p>
-                  </div>
-                ) : filteredShows.length === 0 ? (
-                  <p className="text-cinema-muted text-sm text-center py-4">No shows match the selected language or format filters.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {filteredShows.map(show => (
-                      <PerspectiveTilt key={show._id} maxTilt={3} scale={1.005} glare={false}>
-                        <div className="border border-cinema-border rounded-xl p-4 hover:border-cinema-red/40 transition-all bg-cinema-dark/50">
-                          <div className="flex items-center justify-between mb-3">
-                            <div>
-                              <p className="text-cinema-off-white font-semibold text-sm">{theaterOf(show)?.name}</p>
-                              <p className="text-cinema-muted text-xs mt-0.5">{show.format} • {show.language}</p>
-                            </div>
-                            {movie.isHouseFull || show.availableSeats === 0 ? (
-                              <span className="text-xs px-2.5 py-1 rounded-full font-semibold text-red-500 bg-red-500/10 uppercase tracking-wider animate-pulse">
-                                House Full
-                              </span>
-                            ) : (
-                              <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${show.availableSeats < 10 ? 'text-red-400 bg-red-400/10' : show.availableSeats < 50 ? 'text-yellow-400 bg-yellow-400/10' : 'text-green-400 bg-green-400/10'}`}>
-                                {show.availableSeats} seats left
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <div className="text-cinema-muted text-xs">
-                              ₹{show.pricing?.standard} – ₹{show.pricing?.vip}
-                            </div>
-                            {movie.isHouseFull || show.availableSeats === 0 ? (
-                              <button disabled
-                                className="bg-zinc-850 text-cinema-muted font-bold text-sm px-5 py-2 rounded-lg cursor-not-allowed border border-cinema-border/50">
-                                Sold Out
-                              </button>
-                            ) : (
-                              <LiquidButton size="sm" onClick={() => handleBookShow(show)}>
-                                <Ticket className="w-3 h-3" />
-                                {new Date(show.showTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                              </LiquidButton>
-                            )}
-                          </div>
-                        </div>
-                      </PerspectiveTilt>
-                    ))}
-                  </div>
-                )}
-              </div>
             </motion.div>
           </div>
         </div>
+      </div>
 
-        {/* Related movies */}
-        <section className="mt-12">
-          <h2 className="font-display text-2xl font-bold text-cinema-off-white mb-5">More Like This</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-4">
-            {recommended.map(m => (
-              <PerspectiveTilt key={m._id} maxTilt={5} scale={1.01}>
-                <Link to={`/movies/${m._id}`} className="group block">
-                  <div className="rounded-xl overflow-hidden aspect-[2/3] bg-cinema-card">
-                    <img src={m.posterUrl} alt={m.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      onError={e => { e.currentTarget.src = `https://placehold.co/300x450/1a1a1a/E50914?text=${encodeURIComponent(m.title[0])}`; }} />
+      {/* Cast */}
+      {cast.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-14">
+          <h2 className="text-2xl font-bold mb-5">Cast</h2>
+          <ul className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
+            {cast.map(c => {
+              const liked = !!user?.favoriteActors?.some(a => a.name === c.name);
+              return (
+                <li key={c.name} className="w-32 flex-shrink-0">
+                  <div className="relative">
+                    {c.profileUrl
+                      ? <img src={c.profileUrl} alt="" loading="lazy" className="w-32 h-40 rounded-2xl object-cover bg-cinema-card border border-cinema-border" />
+                      : <span className="w-32 h-40 rounded-2xl bg-cinema-card border border-cinema-border flex items-center justify-center text-cinema-muted"><User className="w-8 h-8" /></span>}
+                    <button onClick={() => toggleActor(c.name)} aria-pressed={liked} aria-label={`${liked ? 'Unlike' : 'Like'} ${c.name}`}
+                      className="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-black/70 backdrop-blur flex items-center justify-center text-white hover:bg-black/90">
+                      <Heart className={`w-4 h-4 ${liked ? 'fill-cinema-red text-cinema-red' : ''}`} />
+                    </button>
                   </div>
-                  <p className="text-cinema-off-white text-xs font-medium mt-2 truncate group-hover:text-cinema-red transition-colors">{m.title}</p>
-                </Link>
-              </PerspectiveTilt>
+                  <p className="text-sm font-semibold mt-2.5 truncate">{c.name}</p>
+                  {c.character && <p className="text-xs text-cinema-muted truncate">{c.character}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {/* Where to stream */}
+      {!!movie.watchProviders?.length && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-14">
+          <h2 className="text-2xl font-bold mb-5">Where to watch at home</h2>
+          <div className="flex flex-wrap gap-3">
+            {movie.watchProviders.map(p => (
+              <span key={p.name} className="card flex items-center gap-3 pl-2 pr-4 py-2">
+                <img src={p.logoUrl} alt="" className="w-9 h-9 rounded-lg" />
+                <span>
+                  <span className="block text-sm font-semibold">{p.name}</span>
+                  <span className="block text-xs text-cinema-muted capitalize">{p.type === 'stream' ? 'Streaming' : p.type}</span>
+                </span>
+              </span>
             ))}
           </div>
         </section>
-      </div>
-    </main>
+      )}
+
+      {/* Showtimes */}
+      <section id="showtimes" className="max-w-7xl mx-auto px-4 sm:px-6 mt-14 scroll-mt-24">
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
+          <div>
+            <h2 className="text-2xl font-bold">Showtimes</h2>
+            <p className="text-sm text-cinema-muted mt-1 flex items-center gap-1.5">
+              <MapPin className="w-4 h-4" /> Cinemas in {selectedCity}
+              <button onClick={() => setCityPickerOpen(true)} className="text-cinema-red-light font-medium hover:underline ml-1">Change</button>
+            </p>
+          </div>
+          {languages.length > 1 && (
+            <div className="flex gap-2" role="group" aria-label="Language">
+              {['All', ...languages].map(l => (
+                <button key={l} onClick={() => setLang(l)} aria-pressed={current.lang === l}
+                  className={`chip ${current.lang === l ? 'chip-active' : ''}`}>{l === 'All' ? 'All languages' : l}</button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {movie.isComingSoon ? (
+          <div className="panel p-10 text-center">
+            <Calendar className="w-10 h-10 mx-auto text-amber-400" />
+            <p className="mt-4 font-semibold">Bookings open closer to release</p>
+            {movie.releaseDate && <p className="text-sm text-cinema-muted mt-1">In cinemas from {new Date(movie.releaseDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>}
+          </div>
+        ) : showsLoading ? (
+          <div className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="h-24 rounded-2xl shimmer" />)}</div>
+        ) : cityShows.length === 0 ? (
+          <div className="panel p-10 text-center">
+            <MapPin className="w-10 h-10 mx-auto text-cinema-muted" />
+            <p className="mt-4 font-semibold">Not showing in {selectedCity} right now</p>
+            {otherCities.length > 0 ? (
+              <>
+                <p className="text-sm text-cinema-muted mt-1">It's playing in these cities:</p>
+                <div className="flex flex-wrap justify-center gap-2 mt-5">
+                  {otherCities.map(city => (
+                    <button key={city} onClick={() => setSelectedCity(city)} className="chip"><MapPin className="w-3.5 h-3.5" /> {city}</button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-cinema-muted mt-1">No cinema has shows scheduled yet. Check back soon.</p>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 mb-5" role="tablist" aria-label="Show date">
+              {days.map(d => {
+                const date = new Date(d);
+                const active = d === activeDay;
+                return (
+                  <button key={d} role="tab" aria-selected={active} onClick={() => setDay(d)}
+                    className={`flex-shrink-0 w-16 h-[72px] rounded-2xl border flex flex-col items-center justify-center transition-colors ${
+                      active ? 'bg-cinema-red border-cinema-red text-white' : 'bg-cinema-card border-cinema-border text-cinema-muted hover:text-cinema-off-white'}`}>
+                    <span className="text-[11px] font-semibold uppercase">{date.toLocaleDateString('en-IN', { weekday: 'short' })}</span>
+                    <span className="text-xl font-bold font-display leading-tight">{date.getDate()}</span>
+                    <span className="text-[10px] uppercase">{date.toLocaleDateString('en-IN', { month: 'short' })}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {theatersForDay.length === 0 ? (
+              <p className="panel p-8 text-center text-sm text-cinema-muted">No {current.lang} shows on this day.</p>
+            ) : (
+              <div className="space-y-3">
+                {theatersForDay.map(({ theater, shows: list }) => (
+                  <div key={theater?._id ?? list[0]._id} className="card p-5 flex flex-col lg:flex-row lg:items-center gap-4">
+                    <div className="lg:w-72 flex-shrink-0">
+                      <p className="font-semibold flex items-center gap-2"><Clapperboard className="w-4 h-4 text-cinema-muted" /> {theater?.name ?? 'Cinema'}</p>
+                      {theater?.location && <p className="text-xs text-cinema-muted mt-1">{theater.location}</p>}
+                    </div>
+                    <div className="flex flex-wrap gap-2.5">
+                      {list.map(show => {
+                        const soldOut = movie.isHouseFull || show.availableSeats === 0;
+                        const fewLeft = !soldOut && show.availableSeats < 20;
+                        return (
+                          <button key={show._id} onClick={() => book(show)} disabled={soldOut}
+                            className={`group min-w-[104px] h-14 px-3 rounded-xl border text-left transition-colors disabled:cursor-not-allowed ${
+                              soldOut ? 'border-cinema-border opacity-50' : 'border-cinema-border hover:border-cinema-red hover:bg-cinema-red/5'}`}>
+                            <span className="block text-sm font-semibold">{timeOf(show.showTime)}</span>
+                            <span className={`block text-[11px] ${fewLeft ? 'text-amber-400' : 'text-cinema-muted'}`}>
+                              {soldOut ? 'Sold out' : fewLeft ? `${show.availableSeats} left` : `${show.format} · ${show.language}`}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="lg:ml-auto text-xs text-cinema-muted whitespace-nowrap">
+                      From ₹{Math.min(...list.map(s => s.pricing?.standard ?? 0))}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {recommended.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-16">
+          <h2 className="text-2xl font-bold mb-5">You might also like</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-x-4 gap-y-8">
+            {recommended.map(m => <PosterCard key={m._id} movie={m} />)}
+          </div>
+        </section>
+      )}
+    </div>
   );
 }

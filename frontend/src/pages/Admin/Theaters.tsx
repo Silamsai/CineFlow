@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Building2, Plus, Edit2, Trash2, X, Save, Monitor, Loader2 } from 'lucide-react';
+import { Building2, Plus, Edit2, Trash2, X, Save, Monitor, Loader2 } from '../../components/ui/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { theaterService } from '../../services';
 import toast from 'react-hot-toast';
@@ -69,7 +69,7 @@ function TheaterModal({ theater, onClose, onSave }: TheaterModalProps) {
             <div key={key}>
               <label className="text-cinema-muted text-xs font-semibold uppercase tracking-wider block mb-1.5">{lbl}</label>
               <input value={form[key] || ''} onChange={e => set(key, e.target.value)} placeholder={ph}
-                className="w-full bg-cinema-black border border-cinema-border text-cinema-off-white placeholder-cinema-muted rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-cinema-red" />
+                className="input-field" />
             </div>
           ))}
           <div className="grid grid-cols-2 gap-3">
@@ -77,12 +77,12 @@ function TheaterModal({ theater, onClose, onSave }: TheaterModalProps) {
               <label className="text-cinema-muted text-xs font-semibold uppercase tracking-wider block mb-1.5">Screens</label>
               <input type="number" min="1" max="20" value={Array.isArray(form.screens) ? form.screens.length : form.screens || 5} onChange={e => set('screens', Number(e.target.value))}
                 disabled={!!theater}
-                className="w-full bg-cinema-black border border-cinema-border text-cinema-off-white rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-cinema-red disabled:opacity-50" />
+                className="input-field disabled:opacity-50" />
             </div>
             <div>
               <label className="text-cinema-muted text-xs font-semibold uppercase tracking-wider block mb-1.5">Status</label>
               <select value={form.isActive ? 'active' : 'inactive'} onChange={e => set('isActive', e.target.value === 'active')}
-                className="w-full bg-cinema-black border border-cinema-border text-cinema-off-white rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-cinema-red">
+                className="input-field">
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
               </select>
@@ -173,7 +173,7 @@ export default function AdminTheaters() {
           <h1 className="font-display text-2xl font-bold text-cinema-off-white flex items-center gap-2"><Building2 className="w-6 h-6 text-cinema-red" /> Theater Management</h1>
           <p className="text-cinema-muted text-sm mt-1">{theaters.length} theaters registered</p>
         </div>
-        <button onClick={() => setModal('add')} className="bg-cinema-red hover:bg-cinema-red-dark text-white font-bold px-5 py-2.5 rounded-xl flex items-center gap-2 text-sm transition-colors">
+        <button onClick={() => setModal('add')} className="btn-primary">
           <Plus className="w-4 h-4" /> Add Theater
         </button>
       </div>
@@ -196,10 +196,10 @@ export default function AdminTheaters() {
               <span className="flex items-center gap-1"><Monitor className="w-3.5 h-3.5" /> {t.screens?.length || 0} screens</span>
             </div>
             <div className="flex gap-2 mt-4">
-              <button onClick={() => setModal(t)} className="flex-1 flex items-center justify-center gap-1 text-xs py-1.5 border border-cinema-border text-cinema-muted hover:border-cinema-red hover:text-cinema-off-white rounded-lg transition-all">
+              <button onClick={() => setModal(t)} className="flex-1 flex items-center justify-center gap-1 text-xs py-1.5 border border-cinema-border text-cinema-muted hover:border-cinema-red hover:text-cinema-off-white rounded-xl transition-all">
                 <Edit2 className="w-3 h-3" /> Edit
               </button>
-              <button onClick={() => handleDelete(t._id)} className="flex-1 flex items-center justify-center gap-1 text-xs py-1.5 border border-cinema-red/40 text-cinema-red hover:bg-cinema-red/10 rounded-lg transition-all">
+              <button onClick={() => handleDelete(t._id)} className="flex-1 flex items-center justify-center gap-1 text-xs py-1.5 border border-cinema-red/40 text-cinema-red hover:bg-cinema-red/10 rounded-xl transition-all">
                 <Trash2 className="w-3 h-3" /> Remove
               </button>
             </div>

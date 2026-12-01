@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Ticket, Search, CheckCircle, Users, Loader2 } from 'lucide-react';
+import { Ticket, Search, CheckCircle, Users, Loader2 } from '../../components/ui/icons';
 import { useQuery } from '@tanstack/react-query';
 import { bookingService } from '../../services';
 import { formatDate } from '../../utils/formatters';
@@ -65,7 +65,7 @@ export default function AdminBookings() {
       <div className="relative mb-5">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cinema-muted" />
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by booking ref, movie, user..."
-          className="w-full max-w-sm bg-cinema-black border border-cinema-border text-cinema-off-white placeholder-cinema-muted rounded-lg pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-cinema-red" />
+          className="input-field max-w-sm pl-9" />
       </div>
 
       {filtered.length === 0 ? (

@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Db, normalizeScreens } from '../src/db/client';
 import { hashPassword } from '../src/lib/password';
-import type { Movie, Show, Theater } from '../src/types';
+import type { Movie, Theater } from '../src/types';
+import { ensureShows } from '../src/services/schedule';
 import { MOCK_MOVIES, THEATERS } from './seed-data';
 
 const db = new Db(process.env.DATABASE_URL || '', { tcp: true });
@@ -33,36 +34,9 @@ try {
   const theaters = await db.insertMany<Theater>('theaters', THEATERS.map((t) => ({ ...t, screens: normalizeScreens(t.screens) })));
   console.log(`Seeded ${theaters.length} theaters.`);
 
-  // Shows for the next 3 days: 10:00, 14:00, 18:00, 21:30
-  const shows: Partial<Show>[] = [];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  for (let i = 0; i < 3; i++) {
-    const day = new Date(today);
-    day.setDate(today.getDate() + i);
-    for (const movie of movies) {
-      if (movie.isComingSoon) continue;
-      const languages = movie.language?.length ? movie.language : ['Hindi'];
-      for (const theater of theaters) {
-        const screen = theater.screens[0];
-        const format = movie.format.filter((f) => screen.name.includes(f) || f === '2D')[0] || '2D';
-        [10, 14, 18, 21.5].forEach((hour, idx) => {
-          const showTime = new Date(day);
-          showTime.setHours(Math.floor(hour), (hour % 1) * 60, 0, 0);
-          const endTime = new Date(showTime);
-          endTime.setMinutes(showTime.getMinutes() + (movie.duration || 150));
-          shows.push({
-            movieId: movie._id, theaterId: theater._id, screenId: screen._id, screenName: screen.name,
-            showTime, endTime, format, language: languages[idx % languages.length],
-            totalSeats: screen.totalSeats, availableSeats: screen.totalSeats, pricing: screen.pricing,
-            seatStatus: Array.from({ length: screen.rows }, () => Array(screen.columns).fill('available')),
-            heldSeats: [],
-          });
-        });
-      }
-    }
-  }
-  console.log(`Seeded ${(await db.insertMany('shows', shows)).length} shows.`);
+  // A programme for every cinema for the next few days
+  const shows = await ensureShows(db);
+  console.log(`Scheduled ${shows.added} shows across ${shows.cinemas} cinemas.`);
   console.log('🎉 Database seeding completed');
 } catch (err) {
   console.error('❌ Seeding failed:', (err as Error).message);

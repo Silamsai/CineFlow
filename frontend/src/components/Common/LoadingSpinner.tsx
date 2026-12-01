@@ -1,42 +1,24 @@
-import { motion } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
+import { LoaderCircle } from '../ui/icons';
+import { LogoMark } from './Logo';
 
-export function LoadingSpinner({ size = 'md', text = '' }: { size?: 'sm' | 'md' | 'lg' | 'xl'; text?: string }) {
-  const sizes = { sm: 'w-4 h-4', md: 'w-8 h-8', lg: 'w-12 h-12', xl: 'w-16 h-16' };
+const SIZES = { sm: 'w-4 h-4', md: 'w-6 h-6', lg: 'w-8 h-8', xl: 'w-10 h-10' };
+
+export function LoadingSpinner({ size = 'md', text = '' }: { size?: keyof typeof SIZES; text?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3">
-      <Loader2 className={`${sizes[size]} text-cinema-gold animate-spin`} />
-      {text && <p className="text-cinema-muted text-sm">{text}</p>}
+    <div className="flex flex-col items-center justify-center gap-3" role="status">
+      <LoaderCircle className={`${SIZES[size]} text-cinema-red-light animate-spin`} />
+      {text ? <p className="text-sm text-cinema-muted">{text}</p> : <span className="sr-only">Loading</span>}
     </div>
   );
 }
 
 export function PageLoader() {
   return (
-    <div className="min-h-screen bg-cinema-black flex items-center justify-center">
-      <motion.div className="flex flex-col items-center gap-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-        <div className="relative w-20 h-20">
-          <div className="absolute inset-0 rounded-full border-4 border-cinema-border" />
-          <div className="absolute inset-0 rounded-full border-4 border-t-cinema-gold animate-spin" />
-          <div className="absolute inset-3 rounded-full bg-cinema-red/20 flex items-center justify-center">
-            <span className="text-cinema-gold font-bold text-lg">CF</span>
-          </div>
-        </div>
-        <p className="text-cinema-muted animate-pulse">Loading CineFlow...</p>
-      </motion.div>
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-cinema-black" role="status">
+      <LogoMark size={40} className="animate-pulse" />
+      <span className="sr-only">Loading</span>
     </div>
   );
 }
 
-export function SkeletonCard() {
-  return (
-    <div className="card animate-pulse">
-      <div className="aspect-[2/3] shimmer" />
-      <div className="p-4 space-y-3">
-        <div className="h-4 shimmer rounded w-3/4" />
-        <div className="h-3 shimmer rounded w-1/2" />
-        <div className="h-8 shimmer rounded" />
-      </div>
-    </div>
-  );
-}
+export default LoadingSpinner;

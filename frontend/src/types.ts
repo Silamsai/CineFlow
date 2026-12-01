@@ -33,6 +33,12 @@ export interface Movie {
   /** Mock-data only */
   votes?: string;
   ottPlatforms?: string[];
+  /** TMDB-synced extras */
+  tmdbId?: number | null;
+  backdropUrl?: string;
+  tagline?: string;
+  castDetails?: { name: string; character: string; profileUrl: string }[];
+  watchProviders?: { name: string; logoUrl: string; type: 'stream' | 'rent' | 'buy' }[];
   createdAt?: string;
   updatedAt?: string;
 }

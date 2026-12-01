@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { isUuid, normalizeScreens, paging, toDoc } from '../db/client';
 import { body, requireAdmin, requireAuth } from '../middleware';
 import type { AppEnv, Theater } from '../types';
+import { ensureShows } from '../services/schedule';
 
 const theaters = new Hono<AppEnv>();
 
@@ -19,6 +20,22 @@ theaters.get('/', async (c) => {
   return c.json({ success: true, data, total });
 });
 
+// GET /api/theaters/cities: cities with cinemas, and how many movies are playing there
+theaters.get('/cities', async (c) => {
+  const data = await c.var.db.query(
+    `SELECT t.city,
+            COUNT(DISTINCT t.id)::int AS theaters,
+            COUNT(DISTINCT s.movie_id) FILTER (WHERE s.show_time >= now() AND m.is_active AND NOT m.is_coming_soon)::int AS movies
+     FROM theaters t
+     LEFT JOIN shows s ON s.theater_id = t.id AND s.is_active
+     LEFT JOIN movies m ON m.id = s.movie_id
+     WHERE t.is_active
+     GROUP BY t.city
+     ORDER BY t.city`,
+  );
+  return c.json({ success: true, data });
+});
+
 theaters.get('/:id', async (c) => {
   const theater = await c.var.db.findById<Theater>('theaters', c.req.param('id'));
   if (!theater) return c.json({ success: false, message: 'Theater not found' }, 404);
@@ -28,6 +45,7 @@ theaters.get('/:id', async (c) => {
 theaters.post('/', requireAuth, requireAdmin, async (c) => {
   const data = await body(c);
   const theater = await c.var.db.insert<Theater>('theaters', { ...data, screens: normalizeScreens(data.screens) });
+  await ensureShows(c.var.db); // its city starts showing movies straight away
   return c.json({ success: true, data: theater }, 201);
 });
 
