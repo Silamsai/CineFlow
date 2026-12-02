@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Menu, X, MapPin, ChevronDown, LogOut, User, Ticket, Sun, Moon, Check } from '../ui/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthContext } from '../../context/AuthContext';
-import { theaterService } from '../../services';
+import { theaterService, type CityInfo } from '../../services';
 import { useUIStore } from '../../store';
 import { CITIES } from '../../data/mockMovies';
 import Logo from './Logo';
@@ -13,11 +13,15 @@ interface CityModalProps { onClose: () => void; onSelect: (city: string) => void
 
 function CityModal({ onClose, onSelect, current, canClose = true }: CityModalProps) {
   const [search, setSearch] = useState('');
-  const { data: cities = [], isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['cities'],
     queryFn: () => theaterService.cities().then(r => r.data.data),
     staleTime: 5 * 60 * 1000,
+    retry: 1,
   });
+  // If the API can't be reached, still let people pick any city instead of hanging on skeletons
+  const cities: CityInfo[] = isError || !data ? (isLoading ? [] : CITIES.map(city => ({ city, theaters: 0, movies: 0 }))) : data;
+  const offline = isError || (!isLoading && !data);
   const q = search.trim().toLowerCase();
   const live = cities.filter(c => c.city.toLowerCase().includes(q));
   const liveNames = new Set(cities.map(c => c.city.toLowerCase()));
@@ -61,9 +65,9 @@ function CityModal({ onClose, onSelect, current, canClose = true }: CityModalPro
                         active ? 'bg-cinema-red text-white' : 'bg-cinema-card border border-cinema-border hover:border-cinema-muted/40'}`}>
                       <span className="min-w-0">
                         <span className="block text-sm font-semibold truncate">{c.city}</span>
-                        <span className={`block text-xs ${active ? 'text-white/80' : 'text-cinema-muted'}`}>
+                        {!offline && <span className={`block text-xs ${active ? 'text-white/80' : 'text-cinema-muted'}`}>
                           {c.movies} {c.movies === 1 ? 'movie' : 'movies'} · {c.theaters} {c.theaters === 1 ? 'cinema' : 'cinemas'}
-                        </span>
+                        </span>}
                       </span>
                       {active && <Check className="w-4 h-4 flex-shrink-0" />}
                     </button>
@@ -74,7 +78,7 @@ function CityModal({ onClose, onSelect, current, canClose = true }: CityModalPro
             )}
           </div>
 
-          {soon.length > 0 && (
+          {!isLoading && !offline && soon.length > 0 && (
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-cinema-muted mb-2.5">Coming soon</p>
               <div className="flex flex-wrap gap-2">
