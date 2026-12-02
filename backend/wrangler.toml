@@ -10,7 +10,7 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 ENVIRONMENT = "production"
 # Comma-separated extra origins allowed by CORS (your Vercel domain(s))
-FRONTEND_URL = "https://cine-flow.vercel.app"
+FRONTEND_URL = "https://cineflows.vercel.app,https://cine-flow.vercel.app"
 
 [observability]
 enabled = true

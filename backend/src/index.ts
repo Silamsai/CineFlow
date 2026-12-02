@@ -25,7 +25,7 @@ const DEFAULT_ORIGINS = [
   'http://localhost:5173',
   'http://localhost:3000',
 ];
-const VERCEL_PREVIEW = /^https:\/\/cine-flow.*\.vercel\.app$/;
+const VERCEL_PREVIEW = /^https:\/\/cine-?flows?[a-z0-9-]*\.vercel\.app$/;
 
 const allowedOrigin = (origin: string, env: Env) => {
   const extra = (env.FRONTEND_URL || '').split(',').map((s) => s.trim()).filter(Boolean);
